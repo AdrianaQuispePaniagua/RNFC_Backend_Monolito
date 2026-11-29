@@ -51,7 +51,7 @@ Los tests usan H2 en memoria en modo MySQL (`src/test/resources/application.prop
 # Compilar
 .\mvnw.cmd -DskipTests compile
 
-# Tests (215 pruebas)
+# Tests (230 pruebas)
 .\mvnw.cmd test
 
 # Levantar
@@ -67,6 +67,7 @@ Públicas (sin token):
 - `/paises`, `/regiones`, `/ciudades`, `/nacionalidades`
 - `/entrenadores`, `/clubs`, `/palmares`, `/movimiento_plantilla`
 - `/jugadores`, `/piedominante`, `/posicion`
+- `/jugadores/{id}/perfil` (GET): foto con autor y licencia, resumen, fuente y trayectoria
 - `/partidos`, `/incidencias`, `/tipoincidencia`
 - `/competiciones`, `/tipocompeticion`
 - `/usuarios/login` (POST), `/usuarios` (POST), `/usuariotipo`
@@ -80,6 +81,52 @@ Requieren JWT válido:
 Todas las rutas de los controladores llevan el prefijo `/api`. Swagger UI (`/swagger-ui.html`), OpenAPI (`/v3/api-docs`) y Actuator (`/actuator`) quedan fuera del prefijo, en la raíz.
 
 Rutas conservadas tal cual de los microservicios originales (por ejemplo `/clubs`, no `/clubes`; `/estadisticas-jugador` en singular).
+
+## Seed con datos de Wikipedia
+
+`common.seed.WikipediaSeeder` carga en la base las ligas que la app no obtiene de ESPN (Liga de Ascenso, Liga Femenina, Liga de Segunda y Copa de la Liga) y los perfiles de los jugadores, a partir de dos JSON en `src/main/resources/seed/`:
+
+| Archivo | Contenido |
+|---|---|
+| `ligas.json` | Competiciones, clubes (con entrenador y estadio), tablas, partidos, goleadores y campeón de cada liga |
+| `perfiles-jugadores.json` | Un perfil por jugador: ficha, posición, dorsal, club, foto, resumen y trayectoria |
+
+**Activarlo.** Está apagado por defecto (`rnfc.seed.wikipedia.enabled=false`), así no corre en los tests ni en cada reinicio. Para cargar los datos se arranca una vez con la variable de entorno:
+
+```powershell
+$env:RNFC_SEED_WIKIPEDIA_ENABLED = "true"; .\mvnw.cmd spring-boot:run
+```
+
+Se puede volver a correr sin duplicar: cada fila se busca por su clave estable (`codigo` del club y del jugador, nombre y temporada de la competición, clubes y fecha del partido) y se actualiza. Los registros creados a mano (sin `codigo`) no se tocan.
+
+**Qué carga** (temporada 2026): 4 competiciones, 59 clubes con su entrenador, 1.788 jugadores con perfil y trayectoria, 411 partidos, 73 filas de tablas, los goleadores (en `estadistica_jugador`) y 3 campeones (en `palmares`).
+
+**Qué no carga:**
+
+- Partidos sin fecha (los 48 de la fase de grupos de la Copa de la Liga), porque `partido` exige fecha y marcador. Sus tablas de grupo sí se cargan.
+- Ciudad de los clubes (`id_ciudad = 0`) y país de los entrenadores (`id_pais = 0`): la fuente no los trae. Para editar uno de esos clubes por la API hay que asignarle una ciudad válida.
+- Pie dominante: Wikipedia casi nunca lo informa; esos jugadores quedan con "No informado".
+
+**Regenerar los JSON.** Salen de los scripts de scraping del frontend (`RNFC_react/scripts/scraping`). Desde esa carpeta:
+
+```powershell
+npm run scraping:ligas -- --salida ..\RNFC_Backend_Monolito\src\main\resources\seed
+npm run scraping:perfiles -- --salida ..\RNFC_Backend_Monolito\src\main\resources\seed
+```
+
+**Licencia.** Los datos y textos vienen de Wikipedia (CC BY-SA 4.0): al mostrarlos hay que citar la fuente (`perfil_jugador.wikipedia_url`, `fuente`, `licencia`). Cada foto tiene su propio autor y licencia (`foto_autor`, `foto_licencia`, `foto_url_licencia`, `foto_pagina`), que hay que mostrar junto a la imagen.
+
+**Cambios de esquema** que agregó el seed (columnas que aceptan nulo; `ddl-auto=update` las crea sin tocar los datos existentes):
+
+| Tabla | Cambio |
+|---|---|
+| `jugador` | `codigo` (único), `dorsal` |
+| `perfil_jugador` | Nueva, 1 a 1 con `jugador`: nombre completo, apodo, lugar de nacimiento, peso, posición detallada, debut, goles en clubes, resumen, foto (URL, miniatura, autor, licencia, página) y fuente |
+| `trayectoria_jugador` | Nueva: club, año desde/hasta, si es el actual y si fue préstamo |
+| `club` | `codigo` (único) |
+| `partido` | `fase`, `estadio`, `penales_local`, `penales_visitante`; `jornada` pasa a ser opcional (los partidos de fase final no tienen) |
+| `clasificacion_liga` | `grupo` ("Zona Norte", "Grupo A"...), null si la competición tiene una sola tabla |
+| `estadistica_jugador` | `id_competicion`, `temporada` |
 
 ## Seguridad
 
@@ -98,5 +145,6 @@ Se preservaron comportamientos originales para no alterar la lógica, aunque son
 
 ## Tests
 
-- 23 clases, 215 pruebas: unitarias de servicios con Mockito y un `contextLoads` con `@SpringBootTest`.
+- 27 clases, 230 pruebas: unitarias de servicios con Mockito, un `contextLoads` con `@SpringBootTest` y pruebas de integración en H2 (login, seguridad y seed de Wikipedia).
+- `WikipediaSeedServiceTest` carga los JSON reales de `seed/` dos veces para comprobar qué inserta y que no duplica.
 - Los tests que antes mockeaban `RestTemplate` fueron reescritos para mockear los servicios locales (`PaisService`, `CiudadService`, `ClubService`, `JugadorService`, `CompeticionService`, `NacionalidadService`).

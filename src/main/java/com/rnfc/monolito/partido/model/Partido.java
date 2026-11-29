@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,12 +16,16 @@ import jakarta.validation.constraints.NotNull;
 @JsonPropertyOrder({
     "idPartido",
     "idCompeticion",
+    "fase",
     "jornada",
     "idClubLocal",
     "idClubVisitante",
     "golesLocal",
     "golesVisitante",
-    "fechaPartido"
+    "penalesLocal",
+    "penalesVisitante",
+    "fechaPartido",
+    "estadio"
 })
 public class Partido {
 
@@ -47,8 +52,19 @@ public class Partido {
     @NotNull(message = "Los goles visitantes no pueden ser nulos")
     private Integer golesVisitante;
 
-    @NotNull(message = "La jornada no puede ser nula")
+    // Opcional: los partidos de fase final (cuartos, semifinal, final) no tienen jornada
     private Integer jornada;
+
+    // Etapa del torneo: "Primera rueda", "Grupo A", "Final"...
+    @Column(length = 100)
+    private String fase;
+
+    @Column(length = 200)
+    private String estadio;
+
+    // Solo si se definió por penales
+    private Integer penalesLocal;
+    private Integer penalesVisitante;
 
     public Partido() {
         this.idCompeticion = null;
@@ -122,6 +138,38 @@ public class Partido {
 
     public void setJornada(Integer jornada) {
         this.jornada = jornada;
+    }
+
+    public String getFase() {
+        return fase;
+    }
+
+    public void setFase(String fase) {
+        this.fase = fase;
+    }
+
+    public String getEstadio() {
+        return estadio;
+    }
+
+    public void setEstadio(String estadio) {
+        this.estadio = estadio;
+    }
+
+    public Integer getPenalesLocal() {
+        return penalesLocal;
+    }
+
+    public void setPenalesLocal(Integer penalesLocal) {
+        this.penalesLocal = penalesLocal;
+    }
+
+    public Integer getPenalesVisitante() {
+        return penalesVisitante;
+    }
+
+    public void setPenalesVisitante(Integer penalesVisitante) {
+        this.penalesVisitante = penalesVisitante;
     }
 
 }

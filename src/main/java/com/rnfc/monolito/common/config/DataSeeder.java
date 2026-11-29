@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,7 @@ import com.rnfc.monolito.usuario.repository.TipoUsuarioRepository;
 import com.rnfc.monolito.usuario.repository.UsuarioRepository;
 
 @Component
+@Order(1) // antes que WikipediaSeeder
 public class DataSeeder implements CommandLineRunner {
 
     private final TipoUsuarioRepository tipoUsuarioRepository;

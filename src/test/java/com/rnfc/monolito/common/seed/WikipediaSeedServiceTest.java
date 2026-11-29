@@ -1,0 +1,202 @@
+package com.rnfc.monolito.common.seed;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.rnfc.monolito.clasificacionliga.repository.ClasificacionLigaRepository;
+import com.rnfc.monolito.club.repository.ClubRepository;
+import com.rnfc.monolito.club.repository.PalmaresRepository;
+import com.rnfc.monolito.common.seed.DatosSeedWikipedia.ArchivoLigas;
+import com.rnfc.monolito.common.seed.DatosSeedWikipedia.ArchivoPerfiles;
+import com.rnfc.monolito.common.seed.WikipediaSeedService.Resumen;
+import com.rnfc.monolito.competicion.model.Competicion;
+import com.rnfc.monolito.competicion.repository.CompeticionRepository;
+import com.rnfc.monolito.geo.repository.NacionalidadRepository;
+import com.rnfc.monolito.jugador.model.Jugador;
+import com.rnfc.monolito.jugador.model.PerfilJugador;
+import com.rnfc.monolito.jugador.model.TrayectoriaJugador;
+import com.rnfc.monolito.jugador.repository.JugadorRepository;
+import com.rnfc.monolito.jugador.repository.PerfilJugadorRepository;
+import com.rnfc.monolito.jugador.repository.TrayectoriaJugadorRepository;
+import com.rnfc.monolito.partido.model.Partido;
+import com.rnfc.monolito.partido.repository.PartidoRepository;
+
+/**
+ * Carga los JSON reales de src/main/resources/seed en H2. La transacción se revierte al final.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class WikipediaSeedServiceTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private WikipediaSeedService servicio;
+    @Autowired
+    private JugadorRepository jugadorRepository;
+    @Autowired
+    private PerfilJugadorRepository perfilJugadorRepository;
+    @Autowired
+    private TrayectoriaJugadorRepository trayectoriaJugadorRepository;
+    @Autowired
+    private ClubRepository clubRepository;
+    @Autowired
+    private CompeticionRepository competicionRepository;
+    @Autowired
+    private PartidoRepository partidoRepository;
+    @Autowired
+    private ClasificacionLigaRepository clasificacionLigaRepository;
+    @Autowired
+    private PalmaresRepository palmaresRepository;
+    @Autowired
+    private NacionalidadRepository nacionalidadRepository;
+
+    private Resumen cargarSeed() throws Exception {
+        ArchivoLigas ligas = servicio.leerLigas(new ClassPathResource("seed/ligas.json"));
+        ArchivoPerfiles perfiles = servicio.leerPerfiles(new ClassPathResource("seed/perfiles-jugadores.json"));
+        return servicio.cargar(ligas, perfiles);
+    }
+
+    @Test
+    void cargaLasLigasYJugadoresDeWikipedia() throws Exception {
+        long jugadoresAntes = jugadorRepository.count();
+        long clubesAntes = clubRepository.count();
+        long partidosAntes = partidoRepository.count();
+        long tablaAntes = clasificacionLigaRepository.count();
+        long titulosAntes = palmaresRepository.count();
+
+        Resumen resumen = cargarSeed();
+
+        assertEquals(4, resumen.competiciones());
+        assertEquals(59, resumen.clubes());
+        assertEquals(0, resumen.jugadoresOmitidos());
+        assertEquals(resumen.jugadores(), resumen.perfiles());
+        // Ascenso 241 + Femenina 168 + Segunda 2; sin fecha: 48 de grupos de la Copa de la Liga y 1 de la Femenina
+        assertEquals(411, resumen.partidos());
+        assertEquals(49, resumen.partidosOmitidos());
+        assertEquals(73, resumen.filasTabla());
+        assertEquals(3, resumen.campeones());
+        assertTrue(resumen.goleadores() > 0);
+
+        // Filas que realmente quedaron en la base
+        assertEquals(jugadoresAntes + resumen.jugadores(), jugadorRepository.count());
+        assertEquals(resumen.jugadores(), perfilJugadorRepository.count());
+        assertEquals(resumen.pasosTrayectoria(), trayectoriaJugadorRepository.count());
+        assertEquals(clubesAntes + 59, clubRepository.count());
+        assertEquals(partidosAntes + 411, partidoRepository.count());
+        assertEquals(tablaAntes + 73, clasificacionLigaRepository.count());
+        assertEquals(titulosAntes + 3, palmaresRepository.count());
+    }
+
+    @Test
+    void cargarDosVecesNoDuplicaNada() throws Exception {
+        cargarSeed();
+        long jugadores = jugadorRepository.count();
+        long perfiles = perfilJugadorRepository.count();
+        long trayectoria = trayectoriaJugadorRepository.count();
+        long clubes = clubRepository.count();
+        long competiciones = competicionRepository.count();
+        long partidos = partidoRepository.count();
+        long tabla = clasificacionLigaRepository.count();
+        long titulos = palmaresRepository.count();
+
+        cargarSeed();
+
+        assertEquals(jugadores, jugadorRepository.count());
+        assertEquals(perfiles, perfilJugadorRepository.count());
+        assertEquals(trayectoria, trayectoriaJugadorRepository.count());
+        assertEquals(clubes, clubRepository.count());
+        assertEquals(competiciones, competicionRepository.count());
+        assertEquals(partidos, partidoRepository.count());
+        assertEquals(tabla, clasificacionLigaRepository.count());
+        assertEquals(titulos, palmaresRepository.count());
+    }
+
+    @Test
+    void guardaPerfilFotoYTrayectoriaDelJugador() throws Exception {
+        cargarSeed();
+
+        Jugador gotti = jugadorRepository.findByCodigo("gustavo-gotti").orElseThrow();
+        assertEquals("Gustavo", gotti.getpNombre());
+        assertEquals("Gotti", gotti.getpApellido());
+        assertEquals(11, gotti.getDorsal());
+        assertEquals("Argentina", nacionalidadRepository.findById(gotti.getIdNacionalidad()).orElseThrow().getNombre());
+
+        PerfilJugador perfil = perfilJugadorRepository.findByJugador_IdJugador(gotti.getIdJugador()).orElseThrow();
+        assertEquals("CC BY 4.0", perfil.getFotoLicencia());
+        assertNotNull(perfil.getFotoAutor());
+        assertTrue(perfil.getFotoUrl().startsWith("https://upload.wikimedia.org/"));
+        assertEquals("CC BY-SA 4.0", perfil.getLicencia());
+
+        List<TrayectoriaJugador> trayectoria =
+                trayectoriaJugadorRepository.findByJugador_IdJugadorOrderByOrdenAsc(gotti.getIdJugador());
+        assertFalse(trayectoria.isEmpty());
+        assertEquals("Instituto de Córdoba", trayectoria.get(0).getClub());
+    }
+
+    @Test
+    void elPerfilSePuedeConsultarPorLaApi() throws Exception {
+        cargarSeed();
+        Integer idGotti = jugadorRepository.findByCodigo("gustavo-gotti").orElseThrow().getIdJugador();
+
+        mockMvc.perform(get("/api/jugadores/{id}/perfil", idGotti))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.perfil.fotoLicencia").value("CC BY 4.0"))
+                .andExpect(jsonPath("$.perfil.jugador.idJugador").value(idGotti))
+                .andExpect(jsonPath("$.trayectoria[0].club").value("Instituto de Córdoba"));
+
+        mockMvc.perform(get("/api/jugadores/{id}/perfil", -1))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void guardaFaseEstadioYPenalesDeLaFinal() throws Exception {
+        cargarSeed();
+
+        Competicion ascenso = competicionRepository.findFirstByNombreCompeticionAndAnnoTemporada("Liga de Ascenso", 2026)
+                .orElseThrow();
+        Partido finalAscenso = partidoRepository.findByIdCompeticion(ascenso.getIdCompeticion()).stream()
+                .filter(partido -> "Final".equals(partido.getFase()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(5, finalAscenso.getPenalesLocal());
+        assertEquals(4, finalAscenso.getPenalesVisitante());
+        assertNotNull(finalAscenso.getEstadio());
+    }
+
+    @Test
+    void separaNombresYApellidos() {
+        assertArrayEquals(new String[] { "Bastián", "Eladio", "San Juan", "Martínez" },
+                WikipediaSeedService.partirNombre("Bastián San Juan", "Bastián Eladio San Juan Martínez"));
+        assertArrayEquals(new String[] { "Gustavo", "", "Gotti", "" },
+                WikipediaSeedService.partirNombre("Gustavo Gotti", null));
+        assertArrayEquals(new String[] { "Vozinha", "", "Dias", "" },
+                WikipediaSeedService.partirNombre("Vozinha", "Josimar Dias"));
+    }
+
+    @Test
+    void acortaElNombreDeLaFase() {
+        assertEquals("Primera rueda", WikipediaSeedService.nombreFase("Resultados / Primera rueda"));
+        assertEquals("Cuartos de final",
+                WikipediaSeedService.nombreFase("Fase final / Cuartos de final / Colo-Colo - Deportes Iquique"));
+        assertEquals("Final", WikipediaSeedService.nombreFase("Final"));
+        assertEquals("Grupo A", WikipediaSeedService.nombreFase("Grupo A"));
+    }
+}
