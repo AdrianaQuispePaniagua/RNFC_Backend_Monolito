@@ -99,6 +99,14 @@ $env:RNFC_SEED_WIKIPEDIA_ENABLED = "true"; .\mvnw.cmd spring-boot:run
 
 Se puede volver a correr sin duplicar: cada fila se busca por su clave estable (`codigo` del club y del jugador, nombre y temporada de la competición, clubes y fecha del partido) y se actualiza. Los registros creados a mano (sin `codigo`) no se tocan.
 
+**Base creada con una versión anterior.** `ddl-auto=update` agrega las columnas y tablas nuevas, pero no cambia las que ya existen. Si `rnfc_monolito_db` se creó antes de este cambio, `partido.jornada` sigue siendo obligatoria y el seed falla con los partidos de fase final. Hay que liberarla una vez antes de cargar:
+
+```sql
+ALTER TABLE partido MODIFY jornada INT NULL;
+```
+
+En una base nueva (por ejemplo la de AWS) no hace falta.
+
 **Qué carga** (temporada 2026): 4 competiciones, 59 clubes con su entrenador, 1.788 jugadores con perfil y trayectoria, 411 partidos, 73 filas de tablas, los goleadores (en `estadistica_jugador`) y 3 campeones (en `palmares`).
 
 **Qué no carga:**
