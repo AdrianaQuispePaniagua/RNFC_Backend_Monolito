@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -38,18 +39,15 @@ public class JugadorController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROL_GESTOR', 'ROL_ADM')")
     public ResponseEntity<List<Jugador>> listarTodos(Authentication authentication) {
-        String emailGestorActual = authentication.getName();
-        boolean esAdmin = authentication.getAuthorities().stream()
+        boolean esAnonimo = authentication == null
+                || authentication instanceof AnonymousAuthenticationToken;
+        boolean esAdmin = !esAnonimo && authentication.getAuthorities().stream()
                 .anyMatch(rol -> rol.getAuthority().equals("ROL_ADM"));
 
-        List<Jugador> lista;
-        
-        if (esAdmin) {
-            lista = this.jugadorService.listarTodos(); 
-        } else {
-            lista = this.jugadorService.listarPorGestor(emailGestorActual);
+        List<Jugador> lista = this.jugadorService.listarTodos();
+        if (!esAnonimo && !esAdmin) {
+            lista = this.jugadorService.listarPorGestor(authentication.getName());
         }
         return ResponseEntity.ok(lista);
     }

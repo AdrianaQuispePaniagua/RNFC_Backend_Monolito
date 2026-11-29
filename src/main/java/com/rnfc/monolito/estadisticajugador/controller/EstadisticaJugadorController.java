@@ -19,7 +19,7 @@ import com.rnfc.monolito.estadisticajugador.service.EstadisticaJugadorService;
 import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/estadisticas-jugador")
+@RequestMapping({"/api/estadisticas-jugador", "/api/estadisticas-jugadores"})
 public class EstadisticaJugadorController {
 
     @Autowired
