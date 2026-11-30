@@ -178,6 +178,61 @@ npm run scraping:perfiles -- --salida ..\RNFC_Backend_Monolito\src\main\resource
 | `clasificacion_liga` | `grupo` ("Zona Norte", "Grupo A"...), null si la competición tiene una sola tabla |
 | `estadistica_jugador` | `id_competicion`, `temporada` |
 
+## Despliegue con Docker (AWS EC2)
+
+Archivos: `Dockerfile` (compila con Maven y corre el jar con Java 17 y un usuario sin privilegios), `docker-compose.prod.yml` (MySQL 8.4 + API) y `.env.prod.example` (plantilla de secretos).
+
+### Variables de entorno
+
+Todas tienen un valor por defecto para desarrollo local, así que `mvn spring-boot:run` funciona sin definir ninguna.
+
+| Variable | Por defecto (local) | Producción |
+|---|---|---|
+| `SERVER_PORT` | `8091` | `8080` (publicado en el 80) |
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | `localhost`, `3306`, `rnfc_monolito_db` | `mysql`, `3306`, `rnfc_monolito_db` |
+| `DB_USER`, `DB_PASSWORD` | `root`, vacía | Usuario y contraseña propios |
+| `DB_PARAMS` | `createDatabaseIfNotExist=true&useSSL=false&serverTimezone=America/Santiago` | `useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago` |
+| `JWT_SECRET` | Clave de desarrollo | Clave nueva, mínimo 32 caracteres |
+| `CORS_ORIGINS` | `http://localhost:5173` | URL exacta del sitio en S3, sin `/` final (varias separadas por coma) |
+| `SWAGGER_ENABLED` | `true` | `false` (Swagger y `/v3/api-docs` responden 404) |
+| `RNFC_SEED_WIKIPEDIA_ENABLED` | `false` | `true` solo en el primer arranque |
+
+### Ensayo local
+
+Con Docker Desktop corriendo:
+
+```powershell
+Copy-Item .env.prod.example .env.prod   # completar; CORS_ORIGINS=http://localhost:5173
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+docker compose -f docker-compose.prod.yml logs -f api   # hasta "Started RnfcMonolitoApplication"
+curl.exe http://localhost/api/competiciones
+docker compose -f docker-compose.prod.yml down
+```
+
+### En la EC2
+
+```bash
+git clone https://github.com/AdrianaQuispePaniagua/RNFC_Backend_Monolito.git
+cd RNFC_Backend_Monolito
+cp .env.prod.example .env.prod
+nano .env.prod            # valores nuevos; RNFC_SEED_WIKIPEDIA_ENABLED=true la primera vez
+chmod 600 .env.prod
+docker build -t rnfc-api .
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
+docker compose -f docker-compose.prod.yml logs -f api
+curl http://localhost/api/competiciones
+```
+
+Cuando el seed termine, poner `RNFC_SEED_WIKIPEDIA_ENABLED=false` en `.env.prod` y volver a ejecutar `docker compose ... up -d`. Los contenedores se levantan solos si la EC2 se reinicia (`restart: unless-stopped`).
+
+Comprobaciones desde fuera (deben fallar):
+
+```powershell
+curl.exe -i http://IP_ELASTICA/api/usuarios        # 401
+curl.exe -I http://IP_ELASTICA/swagger-ui.html     # 404
+Test-NetConnection IP_ELASTICA -Port 3306          # TcpTestSucceeded : False
+```
+
 ## Seguridad
 
 - `SecurityConfig` unifica las reglas del API Gateway y del microservicio de usuarios.
