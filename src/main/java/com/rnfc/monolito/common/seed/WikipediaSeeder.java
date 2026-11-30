@@ -28,13 +28,13 @@ public class WikipediaSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(WikipediaSeeder.class);
 
-    private final WikipediaSeedService servicio;
+    private final SeedersService servicio;
     private final ResourceLoader resourceLoader;
     private final String carpeta;
     private final boolean reiniciar;
 
     public WikipediaSeeder(
-            WikipediaSeedService servicio,
+            SeedersService servicio,
             ResourceLoader resourceLoader,
             @Value("${rnfc.seed.wikipedia.carpeta:classpath:seed/}") String carpeta,
             // RNFC_SEED_WIKIPEDIA_REINICIAR=true: borra competiciones, clubes y jugadores antes de cargar

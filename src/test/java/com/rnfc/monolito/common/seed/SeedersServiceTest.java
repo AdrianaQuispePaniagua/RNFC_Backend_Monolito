@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +27,8 @@ import com.rnfc.monolito.club.repository.ClubRepository;
 import com.rnfc.monolito.club.repository.PalmaresRepository;
 import com.rnfc.monolito.common.seed.DatosSeedWikipedia.ArchivoLigas;
 import com.rnfc.monolito.common.seed.DatosSeedWikipedia.ArchivoPerfiles;
-import com.rnfc.monolito.common.seed.WikipediaSeedService.Resumen;
+import com.rnfc.monolito.common.seed.SeedersService.CuentaPrueba;
+import com.rnfc.monolito.common.seed.SeedersService.Resumen;
 import com.rnfc.monolito.competicion.model.Competicion;
 import com.rnfc.monolito.competicion.repository.CompeticionRepository;
 import com.rnfc.monolito.geo.repository.NacionalidadRepository;
@@ -44,12 +47,12 @@ import com.rnfc.monolito.partido.repository.PartidoRepository;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class WikipediaSeedServiceTest {
+class SeedersServiceTest {
 
     @Autowired
     private MockMvc mockMvc;
     @Autowired
-    private WikipediaSeedService servicio;
+    private SeedersService servicio;
     @Autowired
     private JugadorRepository jugadorRepository;
     @Autowired
@@ -206,21 +209,37 @@ class WikipediaSeedServiceTest {
     }
 
     @Test
+    void lasCuentasDelPanelDeLoginInicianSesionConSuRol() throws Exception {
+        // DataSeeder ya las creó al arrancar: repetir la carga no duplica
+        assertEquals(0, servicio.cargarUsuarios());
+
+        for (CuentaPrueba cuenta : SeedersService.CUENTAS_PRUEBA) {
+            mockMvc.perform(post("/api/usuarios/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"" + cuenta.email() + "\",\"password\":\"" + cuenta.password() + "\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.token").isNotEmpty())
+                    .andExpect(jsonPath("$.usuario.primerNombre").value(cuenta.primerNombre()))
+                    .andExpect(jsonPath("$.usuario.idTipoUsuario.nombre").value(cuenta.tipoUsuario()));
+        }
+    }
+
+    @Test
     void separaNombresYApellidos() {
         assertArrayEquals(new String[] { "Bastián", "Eladio", "San Juan", "Martínez" },
-                WikipediaSeedService.partirNombre("Bastián San Juan", "Bastián Eladio San Juan Martínez"));
+                SeedersService.partirNombre("Bastián San Juan", "Bastián Eladio San Juan Martínez"));
         assertArrayEquals(new String[] { "Gustavo", "", "Gotti", "" },
-                WikipediaSeedService.partirNombre("Gustavo Gotti", null));
+                SeedersService.partirNombre("Gustavo Gotti", null));
         assertArrayEquals(new String[] { "Vozinha", "", "Dias", "" },
-                WikipediaSeedService.partirNombre("Vozinha", "Josimar Dias"));
+                SeedersService.partirNombre("Vozinha", "Josimar Dias"));
     }
 
     @Test
     void acortaElNombreDeLaFase() {
-        assertEquals("Primera rueda", WikipediaSeedService.nombreFase("Resultados / Primera rueda"));
+        assertEquals("Primera rueda", SeedersService.nombreFase("Resultados / Primera rueda"));
         assertEquals("Cuartos de final",
-                WikipediaSeedService.nombreFase("Fase final / Cuartos de final / Colo-Colo - Deportes Iquique"));
-        assertEquals("Final", WikipediaSeedService.nombreFase("Final"));
-        assertEquals("Grupo A", WikipediaSeedService.nombreFase("Grupo A"));
+                SeedersService.nombreFase("Fase final / Cuartos de final / Colo-Colo - Deportes Iquique"));
+        assertEquals("Final", SeedersService.nombreFase("Final"));
+        assertEquals("Grupo A", SeedersService.nombreFase("Grupo A"));
     }
 }

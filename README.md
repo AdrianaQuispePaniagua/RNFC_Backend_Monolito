@@ -51,7 +51,7 @@ Los tests usan H2 en memoria en modo MySQL (`src/test/resources/application.prop
 # Compilar
 .\mvnw.cmd -DskipTests compile
 
-# Tests (230 pruebas)
+# Tests (249 pruebas)
 .\mvnw.cmd test
 
 # Levantar
@@ -66,7 +66,7 @@ Públicas (sin token):
 
 - `/paises`, `/regiones`, `/ciudades`, `/nacionalidades`
 - `/entrenadores`, `/clubs`, `/palmares`, `/movimiento_plantilla`
-- `/jugadores`, `/piedominante`, `/posicion`
+- `/jugadores` (GET), `/piedominante`, `/posicion`
 - `/jugadores/{id}/perfil` (GET): foto con autor y licencia, resumen, fuente y trayectoria
 - `/partidos`, `/incidencias`, `/tipoincidencia`
 - `/competiciones`, `/tipocompeticion`
@@ -78,13 +78,39 @@ Requieren JWT válido:
 - `/agencias`, `/contratos`
 - `/estadisticas-jugador`
 
+Jugadores (requieren `ROL_GESTOR` o `ROL_ADM`; un gestor solo puede cambiar los jugadores que creó, el administrador cualquiera):
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /jugadores` | Crea un jugador; queda a nombre de quien inició sesión (`emailCreador`) |
+| `GET /jugadores/mios` | Los jugadores creados por quien inició sesión |
+| `PUT /jugadores/{id}` | Edita la ficha; no cambia `emailCreador`, `fechaRegistro` ni `codigo` |
+| `DELETE /jugadores/{id}` | Borra el jugador junto con su perfil y trayectoria |
+| `PUT /jugadores/{id}/perfil` | Crea o reemplaza el perfil (nombre completo, apodo, lugar de nacimiento, peso, posición detallada, debut, goles en clubes, resumen, foto con autor y licencia) y la trayectoria |
+
 Todas las rutas de los controladores llevan el prefijo `/api`. Swagger UI (`/swagger-ui.html`), OpenAPI (`/v3/api-docs`) y Actuator (`/actuator`) quedan fuera del prefijo, en la raíz.
 
 Rutas conservadas tal cual de los microservicios originales (por ejemplo `/clubs`, no `/clubes`; `/estadisticas-jugador` en singular).
 
+## Seeders
+
+`common.seed.SeedersService` reúne los seeders de la base:
+
+- **Cuentas de prueba** (`cargarUsuarios`): las tres que muestra el panel de login del frontend, una por rol. `DataSeeder` las carga en cada arranque: crea las que falten y no toca las que ya existen, para no pisar una contraseña cambiada desde la app.
+
+  | Email | Contraseña | Tipo de usuario | Rol en el token |
+  |---|---|---|---|
+  | `admin@rnfc.cl` | `admin123` | ADMINISTRADOR | `ROL_ADM` |
+  | `gestor@rnfc.cl` | `gestor123` | GESTOR DEPORTIVO | `ROL_GESTOR` |
+  | `usuario@rnfc.cl` | `usuario123` | USUARIO COMUN | `ROL_USUARIO` |
+
+- **Datos de Wikipedia** (`cargar`): ver la sección siguiente.
+
+`DataSeeder` además crea datos mínimos de prueba (país, nacionalidad, pies, posiciones, un club y dos jugadores) cuando faltan.
+
 ## Seed con datos de Wikipedia
 
-`common.seed.WikipediaSeeder` carga en la base las 7 competiciones del fútbol chileno (Liga de Primera, Liga de Ascenso, Liga Femenina, Liga de Segunda, Copa Chile, Supercopa de Chile y Copa de la Liga) y los perfiles de los jugadores, a partir de dos JSON en `src/main/resources/seed/`:
+`common.seed.WikipediaSeeder` (con `SeedersService.cargar`) carga en la base las 7 competiciones del fútbol chileno (Liga de Primera, Liga de Ascenso, Liga Femenina, Liga de Segunda, Copa Chile, Supercopa de Chile y Copa de la Liga) y los perfiles de los jugadores, a partir de dos JSON en `src/main/resources/seed/`:
 
 | Archivo | Contenido |
 |---|---|
@@ -132,7 +158,7 @@ npm run scraping:perfiles -- --salida ..\RNFC_Backend_Monolito\src\main\resource
 | Tabla | Cambio |
 |---|---|
 | `jugador` | `codigo` (único), `dorsal` |
-| `perfil_jugador` | Nueva, 1 a 1 con `jugador`: nombre completo, apodo, lugar de nacimiento, peso, posición detallada, debut, goles en clubes, resumen, foto (URL, miniatura, autor, licencia, página) y fuente |
+| `perfil_jugador` | Nueva, 1 a 1 con `jugador` (la llena el seed o el gestor con `PUT /jugadores/{id}/perfil`): nombre completo, apodo, lugar de nacimiento, peso, posición detallada, debut, goles en clubes, resumen, foto (URL, miniatura, autor, licencia, página) y fuente |
 | `trayectoria_jugador` | Nueva: club, año desde/hasta, si es el actual y si fue préstamo |
 | `club` | `codigo` (único) |
 | `partido` | `fase`, `estadio`, `penales_local`, `penales_visitante`; `jornada` pasa a ser opcional (los partidos de fase final no tienen) |
@@ -156,6 +182,7 @@ Se preservaron comportamientos originales para no alterar la lógica, aunque son
 
 ## Tests
 
-- 27 clases, 230 pruebas: unitarias de servicios con Mockito, un `contextLoads` con `@SpringBootTest` y pruebas de integración en H2 (login, seguridad y seed de Wikipedia).
-- `WikipediaSeedServiceTest` carga los JSON reales de `seed/` dos veces para comprobar qué inserta y que no duplica.
+- 29 clases, 249 pruebas: unitarias de servicios con Mockito, un `contextLoads` con `@SpringBootTest` y pruebas de integración en H2 (login, seguridad, seeders y panel del gestor).
+- `SeedersServiceTest` carga los JSON reales de `seed/` dos veces para comprobar qué inserta y que no duplica, y que las cuentas de prueba inician sesión con su rol.
+- `JugadorGestorIntegrationTest` recorre el panel del gestor: crear un jugador con perfil y trayectoria, y quién puede cambiarlo.
 - Los tests que antes mockeaban `RestTemplate` fueron reescritos para mockear los servicios locales (`PaisService`, `CiudadService`, `ClubService`, `JugadorService`, `CompeticionService`, `NacionalidadService`).

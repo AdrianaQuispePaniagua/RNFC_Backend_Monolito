@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,12 +64,22 @@ import com.rnfc.monolito.jugador.repository.TrayectoriaJugadorRepository;
 import com.rnfc.monolito.partido.model.Partido;
 import com.rnfc.monolito.partido.repository.IncidenciaRepository;
 import com.rnfc.monolito.partido.repository.PartidoRepository;
+import com.rnfc.monolito.usuario.model.TipoUsuario;
+import com.rnfc.monolito.usuario.model.Usuario;
+import com.rnfc.monolito.usuario.repository.TipoUsuarioRepository;
+import com.rnfc.monolito.usuario.repository.UsuarioRepository;
 
 /**
- * Carga en la base los datos obtenidos por scraping de Wikipedia: competiciones, clubes,
+ * Seeders de la base:
+ * <ul>
+ * <li>{@link #cargarUsuarios()}: las cuentas de prueba del panel de login del frontend (una por
+ * rol). Corre siempre, desde DataSeeder.</li>
+ * <li>{@link #cargar}: los datos obtenidos por scraping de Wikipedia: competiciones, clubes,
  * entrenadores, jugadores con perfil y trayectoria, partidos, tablas, goleadores y campeones.
+ * Corre solo si está activado (ver WikipediaSeeder).</li>
+ * </ul>
  *
- * Se puede repetir sin duplicar: cada fila se busca por su clave estable (codigo del club y del
+ * Los dos se pueden repetir sin duplicar. Datos de Wikipedia: cada fila se busca por su clave estable (codigo del club y del
  * jugador, nombre y temporada de la competición, clubes y fecha del partido...) y se actualiza.
  * Los registros creados a mano (sin codigo) no se modifican.
  *
@@ -76,13 +87,33 @@ import com.rnfc.monolito.partido.repository.PartidoRepository;
  * consulta por cada uno de los ~2.000 jugadores.
  */
 @Service
-public class WikipediaSeedService {
+public class SeedersService {
 
-    private static final Logger log = LoggerFactory.getLogger(WikipediaSeedService.class);
+    private static final Logger log = LoggerFactory.getLogger(SeedersService.class);
 
     static final String EMAIL_CREADOR = "admin@rnfc.cl";
     static final String PIE_NO_INFORMADO = "No informado";
     static final String POSICION_NO_INFORMADA = "No informada";
+
+    /** Cuenta de prueba: la misma que muestra el panel de login del frontend. */
+    public record CuentaPrueba(
+            String email,
+            String password,
+            String tipoUsuario,
+            String primerNombre,
+            String segundoNombre,
+            String primerApellido,
+            String segundoApellido) {
+    }
+
+    // Una por rol. El rol del token sale del nombre del tipo de usuario (ver JwtService)
+    public static final List<CuentaPrueba> CUENTAS_PRUEBA = List.of(
+            new CuentaPrueba("admin@rnfc.cl", "admin123", "ADMINISTRADOR",
+                    "Administrador", null, "RNFC", null),
+            new CuentaPrueba("gestor@rnfc.cl", "gestor123", "GESTOR DEPORTIVO",
+                    "Camila", "Andrea", "Rojas", "Muñoz"),
+            new CuentaPrueba("usuario@rnfc.cl", "usuario123", "USUARIO COMUN",
+                    "Diego", null, "Soto", "Pérez"));
 
     // País -> nacionalidad (gentilicio) para los países que aparecen en los planteles
     private static final Map<String, String> GENTILICIOS = Map.ofEntries(
@@ -133,8 +164,11 @@ public class WikipediaSeedService {
     private final PalmaresRepository palmaresRepository;
     private final IncidenciaRepository incidenciaRepository;
     private final MovimientoPlantillaRepository movimientoPlantillaRepository;
+    private final TipoUsuarioRepository tipoUsuarioRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public WikipediaSeedService(
+    public SeedersService(
             ObjectMapper objectMapper,
             CompeticionRepository competicionRepository,
             TipoCompeticionRepository tipoCompeticionRepository,
@@ -152,7 +186,10 @@ public class WikipediaSeedService {
             EstadisticaJugadorRepository estadisticaJugadorRepository,
             PalmaresRepository palmaresRepository,
             IncidenciaRepository incidenciaRepository,
-            MovimientoPlantillaRepository movimientoPlantillaRepository) {
+            MovimientoPlantillaRepository movimientoPlantillaRepository,
+            TipoUsuarioRepository tipoUsuarioRepository,
+            UsuarioRepository usuarioRepository,
+            PasswordEncoder passwordEncoder) {
         this.objectMapper = objectMapper;
         this.competicionRepository = competicionRepository;
         this.tipoCompeticionRepository = tipoCompeticionRepository;
@@ -171,6 +208,51 @@ public class WikipediaSeedService {
         this.palmaresRepository = palmaresRepository;
         this.incidenciaRepository = incidenciaRepository;
         this.movimientoPlantillaRepository = movimientoPlantillaRepository;
+        this.tipoUsuarioRepository = tipoUsuarioRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    /**
+     * Crea los tipos de usuario y las cuentas de prueba que falten. Una cuenta que ya existe
+     * (mismo email) no se toca, para no pisar una contraseña cambiada desde la app.
+     *
+     * @return cuántas cuentas se crearon
+     */
+    @Transactional
+    public int cargarUsuarios() {
+        Map<String, TipoUsuario> tipos = new HashMap<>();
+        for (TipoUsuario tipo : tipoUsuarioRepository.findAll()) {
+            if (tipo.getNombre() != null) {
+                tipos.putIfAbsent(tipo.getNombre().trim().toUpperCase(Locale.ROOT), tipo);
+            }
+        }
+        int creadas = 0;
+        for (CuentaPrueba cuenta : CUENTAS_PRUEBA) {
+            TipoUsuario tipo = tipos.computeIfAbsent(cuenta.tipoUsuario(), nombre -> {
+                TipoUsuario nuevo = new TipoUsuario();
+                nuevo.setNombre(nombre);
+                return tipoUsuarioRepository.save(nuevo);
+            });
+            if (usuarioRepository.existsByEmail(cuenta.email())) {
+                continue;
+            }
+            Usuario usuario = new Usuario();
+            usuario.setIdTipoUsuario(tipo);
+            usuario.setPrimerNombre(cuenta.primerNombre());
+            usuario.setSegundoNombre(cuenta.segundoNombre());
+            usuario.setPrimerApellido(cuenta.primerApellido());
+            usuario.setSegundoApellido(cuenta.segundoApellido());
+            usuario.setEmail(cuenta.email());
+            usuario.setPassword(passwordEncoder.encode(cuenta.password()));
+            usuario.setEstado(true);
+            usuarioRepository.save(usuario);
+            creadas++;
+        }
+        if (creadas > 0) {
+            log.info("Seed de usuarios: {} cuentas de prueba creadas", creadas);
+        }
+        return creadas;
     }
 
     public ArchivoLigas leerLigas(Resource recurso) throws IOException {
@@ -418,7 +500,7 @@ public class WikipediaSeedService {
     }
 
     private Integer nacionalidad(List<String> paises, Carga carga) {
-        String nombrePais = lista(paises).stream().map(WikipediaSeedService::texto)
+        String nombrePais = lista(paises).stream().map(SeedersService::texto)
                 .filter(Objects::nonNull).findFirst().orElse(null);
         if (nombrePais == null) {
             return null;

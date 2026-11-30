@@ -22,11 +22,18 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import com.rnfc.monolito.club.service.ClubService;
 import com.rnfc.monolito.geo.service.NacionalidadService;
 import com.rnfc.monolito.jugador.model.Jugador;
+import com.rnfc.monolito.jugador.model.PerfilJugador;
+import com.rnfc.monolito.jugador.model.TrayectoriaJugador;
 import com.rnfc.monolito.jugador.repository.JugadorRepository;
+import com.rnfc.monolito.jugador.repository.PerfilJugadorRepository;
+import com.rnfc.monolito.jugador.repository.TrayectoriaJugadorRepository;
 import com.rnfc.monolito.jugador.service.JugadorService;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,6 +46,12 @@ public class JugadorServiceTest {
 
     @Mock
     private ClubService clubService;
+
+    @Mock
+    private PerfilJugadorRepository perfilJugadorRepository;
+
+    @Mock
+    private TrayectoriaJugadorRepository trayectoriaJugadorRepository;
 
     @InjectMocks
     private JugadorService jugadorService;
@@ -137,11 +150,17 @@ public class JugadorServiceTest {
     }
 
     @Test
-    void eliminarJugador_CuandoExiste_DeberiaEliminar() {
+    void eliminarJugador_CuandoExiste_DeberiaEliminarloConSuPerfilYTrayectoria() {
+        PerfilJugador perfil = new PerfilJugador();
+        List<TrayectoriaJugador> trayectoria = List.of(new TrayectoriaJugador());
         when(jugadorRepository.existsById(1)).thenReturn(true);
+        when(trayectoriaJugadorRepository.findByJugador_IdJugadorOrderByOrdenAsc(1)).thenReturn(trayectoria);
+        when(perfilJugadorRepository.findByJugador_IdJugador(1)).thenReturn(Optional.of(perfil));
 
         jugadorService.eliminarJugador(1);
 
+        verify(trayectoriaJugadorRepository).deleteAll(trayectoria);
+        verify(perfilJugadorRepository).delete(perfil);
         verify(jugadorRepository, times(1)).deleteById(1);
     }
 
@@ -154,8 +173,12 @@ public class JugadorServiceTest {
     }
 
     @Test
-    void modificarJugador_CuandoTodoEsValido_DeberiaGuardarCambios() {
-        when(jugadorRepository.existsById(1)).thenReturn(true);
+    void modificarJugador_CuandoTodoEsValido_DeberiaGuardarCambiosSinPerderCreadorNiCodigo() {
+        Jugador guardado = new Jugador();
+        guardado.setEmailCreador("gestor@rnfc.cl");
+        guardado.setCodigo("alexis-sanchez");
+        alexis.setEmailCreador("otro@rnfc.cl");
+        when(jugadorRepository.findById(1)).thenReturn(Optional.of(guardado));
         when(nacionalidadService.nacionalidadExiste(3)).thenReturn(true);
         when(clubService.clubExiste(4)).thenReturn(true);
 
@@ -163,11 +186,14 @@ public class JugadorServiceTest {
 
         verify(jugadorRepository, times(1)).save(alexis);
         assertEquals(1, alexis.getIdJugador());
+        assertEquals("gestor@rnfc.cl", alexis.getEmailCreador());
+        assertEquals("alexis-sanchez", alexis.getCodigo());
+        assertEquals(guardado.getFechaRegistro(), alexis.getFechaRegistro());
     }
 
     @Test
     void modificarJugador_CuandoIdNoExiste_DeberiaLanzarIllegalArgumentException() {
-        when(jugadorRepository.existsById(99)).thenReturn(false);
+        when(jugadorRepository.findById(99)).thenReturn(Optional.empty());
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
             jugadorService.modificarJugador(99, alexis);
@@ -175,6 +201,22 @@ public class JugadorServiceTest {
 
         assertEquals("Error: El jugador con el ID 99 no existe.", exception.getMessage());
         verify(jugadorRepository, never()).save(any(Jugador.class));
+    }
+
+    @Test
+    void verificarQuePuedeEditar_GestorSoloEditaLosQueCreo() {
+        alexis.setEmailCreador("gestor@rnfc.cl");
+        when(jugadorRepository.findById(1)).thenReturn(Optional.of(alexis));
+
+        jugadorService.verificarQuePuedeEditar(1, sesion("gestor@rnfc.cl", "ROL_GESTOR"));
+        assertThrows(AccessDeniedException.class,
+                () -> jugadorService.verificarQuePuedeEditar(1, sesion("gestor2@rnfc.cl", "ROL_GESTOR")));
+        // El administrador puede editar cualquiera
+        jugadorService.verificarQuePuedeEditar(1, sesion("admin@rnfc.cl", "ROL_ADM"));
+    }
+
+    private static UsernamePasswordAuthenticationToken sesion(String email, String rol) {
+        return new UsernamePasswordAuthenticationToken(email, null, List.of(new SimpleGrantedAuthority(rol)));
     }
 
     @Test

@@ -13,7 +13,8 @@ import jakarta.persistence.Table;
 
 /**
  * Datos de perfil de un jugador que no son parte de su ficha básica:
- * foto, biografía corta y fuente. Hoy se cargan desde Wikipedia (ver WikipediaSeeder).
+ * foto, biografía corta y fuente. Se cargan desde Wikipedia (ver WikipediaSeeder) o desde el
+ * panel del gestor (PUT /api/jugadores/{id}/perfil).
  * Si hay foto, su autor y licencia se deben mostrar junto a la imagen.
  */
 @Entity
