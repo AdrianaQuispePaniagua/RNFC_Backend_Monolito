@@ -22,6 +22,10 @@ public class JwtService {
     @Value("${jwt.secret}")
     private String secret;
 
+    // Vigencia del token: 8 horas por defecto, como la sesión de la app
+    @Value("${jwt.duracion-segundos:28800}")
+    private long duracionSegundos;
+
     public String generarToken(Usuario usuario) {
         SecretKey key = new SecretKeySpec(
                 secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
@@ -31,7 +35,7 @@ public class JwtService {
                 .subject(usuario.getEmail())
                 .claim("roles", List.of(obtenerRol(usuario.getIdTipoUsuario())))
                 .issuedAt(Date.from(ahora))
-                .expiration(Date.from(ahora.plusSeconds(3600)))
+                .expiration(Date.from(ahora.plusSeconds(duracionSegundos)))
                 .signWith(key)
                 .compact();
     }

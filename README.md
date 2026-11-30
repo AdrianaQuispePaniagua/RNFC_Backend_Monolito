@@ -51,7 +51,7 @@ Los tests usan H2 en memoria en modo MySQL (`src/test/resources/application.prop
 # Compilar
 .\mvnw.cmd -DskipTests compile
 
-# Tests (249 pruebas)
+# Tests (260 pruebas)
 .\mvnw.cmd test
 
 # Levantar
@@ -71,12 +71,25 @@ Públicas (sin token):
 - `/partidos`, `/incidencias`, `/tipoincidencia`
 - `/competiciones`, `/tipocompeticion`
 - `/clasificacionliga` (solo GET; crear, editar y borrar requiere `ROL_SOPORTE` o `ROL_ADM`)
-- `/usuarios/login` (POST), `/usuarios` (POST), `/usuariotipo`
+- `/usuarios/login` (POST; 401 si las credenciales no calzan), `/usuarios` (POST, registro), `/usuariotipo` (GET)
 
 Requieren JWT válido:
 
 - `/agencias`, `/contratos`
 - `/estadisticas-jugador`
+
+Usuarios (el frontend usa estas rutas para el login y las cuentas; ya no usa json-server):
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `POST /usuarios` | Cualquiera | Registro. Sin sesión de administrador la cuenta queda como USUARIO COMUN aunque el cuerpo pida otro tipo. 409 si el correo existe, 400 si la contraseña tiene menos de 8 caracteres |
+| `GET /usuarios/me` | Con sesión | Los datos de quien inició sesión |
+| `GET /usuarios`, `GET /usuarios/{id}` | `ROL_ADM` | Listar y ver cuentas |
+| `PUT /usuarios/{id}` | Dueño o `ROL_ADM` | Edita nombres, correo y contraseña; solo el administrador cambia el tipo. Responde `{usuario, token}`: si se editó la propia cuenta trae un token nuevo. Si cambia el correo, sus jugadores (`emailCreador`) pasan al nuevo |
+| `DELETE /usuarios/{id}` | `ROL_ADM` | Borra una cuenta (no la propia) |
+| `POST/PUT/DELETE /usuariotipo` | `ROL_ADM` | Del nombre del tipo sale el rol del token, por eso solo el administrador los cambia |
+
+El token dura 8 horas (`jwt.duracion-segundos`, variable `JWT_DURACION_SEGUNDOS`).
 
 Jugadores (requieren `ROL_GESTOR` o `ROL_ADM`; un gestor solo puede cambiar los jugadores que creó, el administrador cualquiera):
 
@@ -170,7 +183,7 @@ npm run scraping:perfiles -- --salida ..\RNFC_Backend_Monolito\src\main\resource
 - `SecurityConfig` unifica las reglas del API Gateway y del microservicio de usuarios.
 - El claim `roles` del JWT se convierte directamente a autoridades (sin prefijo).
 - Contraseñas con BCrypt; `UsuarioDetailsService` autentica contra la tabla de usuarios.
-- `GlobalExceptionHandler` responde 400 (validación), 404 (`IllegalArgumentException`), 403 (`AccessDeniedException`) y 500.
+- `GlobalExceptionHandler` responde 400 (validación), 401 (credenciales incorrectas), 404 (`IllegalArgumentException`), 403 (`AccessDeniedException`), el código de cada `ResponseStatusException` (ej. 409 correo repetido) y 500.
 
 ## Hallazgos conservados
 
@@ -182,7 +195,8 @@ Se preservaron comportamientos originales para no alterar la lógica, aunque son
 
 ## Tests
 
-- 29 clases, 249 pruebas: unitarias de servicios con Mockito, un `contextLoads` con `@SpringBootTest` y pruebas de integración en H2 (login, seguridad, seeders y panel del gestor).
+- 30 clases, 260 pruebas: unitarias de servicios con Mockito, un `contextLoads` con `@SpringBootTest` y pruebas de integración en H2 (login, seguridad, seeders y panel del gestor).
 - `SeedersServiceTest` carga los JSON reales de `seed/` dos veces para comprobar qué inserta y que no duplica, y que las cuentas de prueba inician sesión con su rol.
+- `UsuarioCuentasIntegrationTest` recorre las cuentas: registro, login, `/me`, edición, borrado y quién puede cada cosa.
 - `JugadorGestorIntegrationTest` recorre el panel del gestor: crear un jugador con perfil y trayectoria, y quién puede cambiarlo.
 - Los tests que antes mockeaban `RestTemplate` fueron reescritos para mockear los servicios locales (`PaisService`, `CiudadService`, `ClubService`, `JugadorService`, `CompeticionService`, `NacionalidadService`).

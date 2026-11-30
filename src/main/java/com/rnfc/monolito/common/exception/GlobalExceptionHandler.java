@@ -6,10 +6,12 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -34,6 +36,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<String> manejarAccesoDenegado(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body("Acceso denegado: No tienes los permisos necesarios para realizar esta acción.");
+    }
+
+    // Errores con su código ya decidido (ej. 409 correo repetido, 400 contraseña corta)
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<String> manejarEstado(ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(ex.getReason());
+    }
+
+    // Login con credenciales incorrectas: 401, no 500
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<String> manejarCredenciales(AuthenticationException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Correo o contraseña incorrectos.");
     }
 
     @ExceptionHandler(Exception.class)

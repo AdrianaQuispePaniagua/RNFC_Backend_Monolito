@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,18 +39,21 @@ public class TipoUsuarioController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('ROL_ADM')") // del nombre del tipo sale el rol del token
     public ResponseEntity<?> crearUsuario (@Valid @RequestBody TipoUsuario tipoUsuario){
        this.tipoUsuarioService.crearTipoUsuario(tipoUsuario);
        return ResponseEntity.status(201).body(tipoUsuario);
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROL_ADM')") // del nombre del tipo sale el rol del token
     public ResponseEntity<?> editarUsuario (@Valid @PathVariable Integer id, @RequestBody  TipoUsuario tipoUsuario){
        this.tipoUsuarioService.editarTipoUsuario(tipoUsuario, id);
        return ResponseEntity.status(200).body("Tipo de usuario editado exitosamente.");
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROL_ADM')") // del nombre del tipo sale el rol del token
     public ResponseEntity<?> borrarUsuario (@PathVariable Integer id){
         this.tipoUsuarioService.borrarTipoUsuario(id);
         return ResponseEntity.ok("Tipo de usuario eliminado exitosamente.");
