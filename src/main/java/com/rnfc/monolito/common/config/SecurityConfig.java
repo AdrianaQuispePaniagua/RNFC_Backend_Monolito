@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/api/incidencias/**", "/api/partidos/**", "/api/tipoincidencia/**").permitAll()
                         .requestMatchers("/api/competiciones/**", "/api/tipocompeticion/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/espn/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
                         jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));

@@ -72,6 +72,7 @@ Públicas (sin token):
 - `/competiciones`, `/tipocompeticion`
 - `/clasificacionliga` (solo GET; crear, editar y borrar requiere `ROL_SOPORTE` o `ROL_ADM`)
 - `/usuarios/login` (POST; 401 si las credenciales no calzan), `/usuarios` (POST, registro), `/usuariotipo` (GET)
+- `/espn/**` (solo GET): reenvía al servidor las consultas de fútbol a la API pública de ESPN (`/espn/site/v2/sports/soccer/...` y `/espn/v2/sports/soccer/...`), para que el frontend en producción no dependa de las cabeceras CORS de ESPN
 
 Requieren JWT válido:
 
