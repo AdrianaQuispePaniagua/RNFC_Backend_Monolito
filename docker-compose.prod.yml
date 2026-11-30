@@ -18,7 +18,8 @@ services:
       - mysql_data:/var/lib/mysql
     # Sin "ports": MySQL no queda expuesto fuera de la red interna de Docker
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      # Por TCP: el servidor temporal que inicializa la base no escucha en red
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
       interval: 10s
       timeout: 5s
       retries: 10
