@@ -25,35 +25,34 @@ public class ClasificacionLigaController {
     private ClasificacionLigaService clasificacionLigaService;
 
 
+    // Lectura pública: las tablas de posiciones se muestran sin iniciar sesión
     @GetMapping
-    @PreAuthorize("hasAuthority('ROL_SOPORTE', 'ROL_ADM')")
     public ResponseEntity<?> getAllClasificacionLiga() {
         return ResponseEntity.ok(clasificacionLigaService.getAllClasificacionLiga());
     }   
     
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROL_SOPORTE', 'ROL_ADM')")
     public ResponseEntity<?> getClasificacionLigaById(@PathVariable int id) {
         ClasificacionLiga clasificacionLiga = this.clasificacionLigaService.obtenerClasificacionLigaById(id);
         return ResponseEntity.ok(clasificacionLiga);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('ROL_SOPORTE', 'ROL_ADM')")
+    @PreAuthorize("hasAnyAuthority('ROL_SOPORTE', 'ROL_ADM')")
     public ResponseEntity<?> crearClasificacionLiga(@Valid @RequestBody ClasificacionLiga clasificacionLiga) {
        this.clasificacionLigaService.guardarClasificacionLiga(clasificacionLiga);
         return ResponseEntity.status(201).body(clasificacionLiga);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROL_SOPORTE', 'ROL_ADM')")
+    @PreAuthorize("hasAnyAuthority('ROL_SOPORTE', 'ROL_ADM')")
     public ResponseEntity<?> actualizarClasificacionLiga(@RequestBody ClasificacionLiga clasificacionLiga, @PathVariable int id) {
        this.clasificacionLigaService.actualizarClasificacionLiga(clasificacionLiga, id);
         return ResponseEntity.ok("Clasificación de liga actualizada");
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROL_SOPORTE', 'ROL_ADM')")
+    @PreAuthorize("hasAnyAuthority('ROL_SOPORTE', 'ROL_ADM')")
     public ResponseEntity<?> borrarClasificacionLiga(@PathVariable int id) {
        this.clasificacionLigaService.borrarClasificacionLiga(id);
         return ResponseEntity.ok("Clasificación de liga eliminada");

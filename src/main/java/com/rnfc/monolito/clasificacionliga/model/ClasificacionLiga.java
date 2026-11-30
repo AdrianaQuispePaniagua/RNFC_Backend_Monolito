@@ -1,5 +1,6 @@
 package com.rnfc.monolito.clasificacionliga.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -34,6 +35,11 @@ public class ClasificacionLiga {
         @NotNull(message = "La jornada actual no puede estar vacía")
         @Min(value = 0, message = "La jornada actual debe ser igual o mayor a 0")
         private Integer jornadaActual;
+
+        // Tabla a la que pertenece la fila cuando la competición tiene varias
+        // ("Zona Norte", "Liguilla de Ascenso", "Grupo A"...); null si es tabla única
+        @Column(length = 100)
+        private String grupo;
 
         public ClasificacionLiga() {
             this.idClasificacion = 0;
@@ -144,6 +150,14 @@ public class ClasificacionLiga {
 
         public void setJornadaActual(int jornadaActual) {
             this.jornadaActual = jornadaActual;
+        }
+
+        public String getGrupo() {
+            return grupo;
+        }
+
+        public void setGrupo(String grupo) {
+            this.grupo = grupo;
         }
 
         

@@ -1,5 +1,6 @@
 package com.rnfc.monolito.club.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,6 +16,11 @@ public class Club {
     private String nombre_estadio;
     private int id_ciudad;
     private int id_entrenador;
+
+    // Clave estable de los clubes cargados por seed (ej. "club-de-deportes-cobreloa");
+    // queda null en los creados a mano
+    @Column(unique = true, length = 150)
+    private String codigo;
 
     public Club() {
         this.nombre = "";
@@ -61,6 +67,14 @@ public class Club {
 
     public void setId_entrenador(int id_entrenador) {
         this.id_entrenador = id_entrenador;
+    }
+
+    public String getCodigo() {
+        return codigo;
+    }
+
+    public void setCodigo(String codigo) {
+        this.codigo = codigo;
     }
 
     @Override

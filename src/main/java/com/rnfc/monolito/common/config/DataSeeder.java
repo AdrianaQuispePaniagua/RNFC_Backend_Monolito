@@ -5,12 +5,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rnfc.monolito.club.model.Club;
 import com.rnfc.monolito.club.repository.ClubRepository;
+import com.rnfc.monolito.common.seed.SeedersService;
 import com.rnfc.monolito.geo.model.Ciudad;
 import com.rnfc.monolito.geo.model.Nacionalidad;
 import com.rnfc.monolito.geo.model.Pais;
@@ -25,17 +26,12 @@ import com.rnfc.monolito.jugador.model.PosicionJugador;
 import com.rnfc.monolito.jugador.repository.JugadorRepository;
 import com.rnfc.monolito.jugador.repository.PieRepository;
 import com.rnfc.monolito.jugador.repository.PosicionRepository;
-import com.rnfc.monolito.usuario.model.TipoUsuario;
-import com.rnfc.monolito.usuario.model.Usuario;
-import com.rnfc.monolito.usuario.repository.TipoUsuarioRepository;
-import com.rnfc.monolito.usuario.repository.UsuarioRepository;
 
 @Component
+@Order(1) // antes que WikipediaSeeder
 public class DataSeeder implements CommandLineRunner {
 
-    private final TipoUsuarioRepository tipoUsuarioRepository;
-    private final UsuarioRepository usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final SeedersService seedersService;
     private final PaisRepository paisRepository;
     private final RegionRepository regionRepository;
     private final CiudadRepository ciudadRepository;
@@ -46,9 +42,7 @@ public class DataSeeder implements CommandLineRunner {
     private final JugadorRepository jugadorRepository;
 
     public DataSeeder(
-            TipoUsuarioRepository tipoUsuarioRepository,
-            UsuarioRepository usuarioRepository,
-            PasswordEncoder passwordEncoder,
+            SeedersService seedersService,
             PaisRepository paisRepository,
             RegionRepository regionRepository,
             CiudadRepository ciudadRepository,
@@ -57,9 +51,7 @@ public class DataSeeder implements CommandLineRunner {
             PosicionRepository posicionRepository,
             ClubRepository clubRepository,
             JugadorRepository jugadorRepository) {
-        this.tipoUsuarioRepository = tipoUsuarioRepository;
-        this.usuarioRepository = usuarioRepository;
-        this.passwordEncoder = passwordEncoder;
+        this.seedersService = seedersService;
         this.paisRepository = paisRepository;
         this.regionRepository = regionRepository;
         this.ciudadRepository = ciudadRepository;
@@ -73,50 +65,9 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        TipoUsuario administrador = obtenerOCrearTipoUsuario("ADMINISTRADOR");
-        TipoUsuario gestor = obtenerOCrearTipoUsuario("GESTOR DEPORTIVO");
-        TipoUsuario usuarioComun = obtenerOCrearTipoUsuario("USUARIO COMUN");
-
-        crearUsuarioSiNoExiste(
-                "admin@rnfc.cl", "admin123", "Admin", "RNFC", administrador);
-        crearUsuarioSiNoExiste(
-                "gestor@rnfc.cl", "gestor123", "Gestor", "Deportivo", gestor);
-        crearUsuarioSiNoExiste(
-                "usuario@rnfc.cl", "usuario123", "Usuario", "Comun", usuarioComun);
-
+        // Las cuentas de prueba del panel de login (admin, gestor y usuario)
+        seedersService.cargarUsuarios();
         crearDatosDePruebaSiFaltan();
-    }
-
-    private TipoUsuario obtenerOCrearTipoUsuario(String nombre) {
-        return tipoUsuarioRepository.findAll().stream()
-                .filter(tipo -> tipo.getNombre() != null
-                        && tipo.getNombre().trim().equalsIgnoreCase(nombre))
-                .findFirst()
-                .orElseGet(() -> {
-                    TipoUsuario tipo = new TipoUsuario();
-                    tipo.setNombre(nombre);
-                    return tipoUsuarioRepository.save(tipo);
-                });
-    }
-
-    private void crearUsuarioSiNoExiste(
-            String email,
-            String password,
-            String primerNombre,
-            String primerApellido,
-            TipoUsuario tipoUsuario) {
-        if (usuarioRepository.existsByEmail(email)) {
-            return;
-        }
-
-        Usuario usuario = new Usuario();
-        usuario.setIdTipoUsuario(tipoUsuario);
-        usuario.setPrimerNombre(primerNombre);
-        usuario.setPrimerApellido(primerApellido);
-        usuario.setEmail(email);
-        usuario.setPassword(passwordEncoder.encode(password));
-        usuario.setEstado(true);
-        usuarioRepository.save(usuario);
     }
 
     private void crearDatosDePruebaSiFaltan() {

@@ -1,5 +1,6 @@
 package com.rnfc.monolito.jugador.controller;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,10 @@ public class JugadorController {
     public ResponseEntity<?> guardarJugador(@Valid @RequestBody Jugador jugador, Authentication authentication) {
         String emailGestorActual = authentication.getName(); 
         jugador.setEmailCreador(emailGestorActual);
+        // Siempre un jugador nuevo: un id en el cuerpo reemplazaría a otro jugador
+        jugador.setIdJugador(null);
+        jugador.setCodigo(null);
+        jugador.setFechaRegistro(LocalDateTime.now());
 
         this.jugadorService.guardarJugador(jugador);
         return ResponseEntity.status(HttpStatus.CREATED).body(jugador); 
@@ -52,20 +57,33 @@ public class JugadorController {
         return ResponseEntity.ok(lista);
     }
 
+    // Los jugadores creados por quien inició sesión (panel "Mis jugadores" del gestor)
+    @GetMapping("/mios")
+    @PreAuthorize("hasAnyAuthority('ROL_GESTOR', 'ROL_ADM')")
+    public ResponseEntity<List<Jugador>> listarMios(Authentication authentication) {
+        return ResponseEntity.ok(this.jugadorService.listarPorGestor(authentication.getName()));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Jugador> buscarPorId(@PathVariable Integer id) {
         Jugador jugador = this.jugadorService.buscarPorId(id);
         return ResponseEntity.ok(jugador);
     }
 
+    // Un gestor solo puede modificar o eliminar los jugadores que creó; el administrador, cualquiera
     @PutMapping("/{id}")
-    public ResponseEntity<String> modificarJugador(@PathVariable Integer id, @Valid @RequestBody Jugador jugador) {
+    @PreAuthorize("hasAnyAuthority('ROL_GESTOR', 'ROL_ADM')")
+    public ResponseEntity<String> modificarJugador(
+            @PathVariable Integer id, @Valid @RequestBody Jugador jugador, Authentication authentication) {
+        this.jugadorService.verificarQuePuedeEditar(id, authentication);
         this.jugadorService.modificarJugador(id, jugador);
         return ResponseEntity.ok("El jugador ha sido modificado con éxito!");
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> eliminarJugador(@PathVariable Integer id) {
+    @PreAuthorize("hasAnyAuthority('ROL_GESTOR', 'ROL_ADM')")
+    public ResponseEntity<String> eliminarJugador(@PathVariable Integer id, Authentication authentication) {
+        this.jugadorService.verificarQuePuedeEditar(id, authentication);
         this.jugadorService.eliminarJugador(id);
         return ResponseEntity.ok("El jugador ha sido eliminado con éxito!");
     }

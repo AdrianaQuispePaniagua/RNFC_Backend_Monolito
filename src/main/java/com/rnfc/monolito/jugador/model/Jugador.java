@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -29,8 +30,10 @@ import jakarta.validation.constraints.NotNull;
     "pieDominante",
     "posicionJugador",
     "idClubActual",
+    "dorsal",
     "fechaRegistro",
-    "emailCreador"
+    "emailCreador",
+    "codigo"
 })
 public class Jugador {
 
@@ -75,9 +78,16 @@ public class Jugador {
     private PieDominante pieDominante;
 
     @ManyToOne
-    @JoinColumn(name = "id_posicion_jugador") 
+    @JoinColumn(name = "id_posicion_jugador")
     @NotNull(message = "La posición del jugador no puede ser nula")
     private PosicionJugador posicionJugador;
+
+    private Integer dorsal;
+
+    // Clave estable de los jugadores cargados por seed (ej. "gustavo-gotti").
+    // Permite volver a cargar los datos sin duplicar; queda null en los creados a mano
+    @Column(unique = true, length = 150)
+    private String codigo;
 
     public Jugador() {
         this.pNombre = "";
@@ -194,6 +204,22 @@ public class Jugador {
 
     public void setEmailCreador(String emailCreador) {
         this.emailCreador = emailCreador;
+    }
+
+    public Integer getDorsal() {
+        return dorsal;
+    }
+
+    public void setDorsal(Integer dorsal) {
+        this.dorsal = dorsal;
+    }
+
+    public String getCodigo() {
+        return codigo;
+    }
+
+    public void setCodigo(String codigo) {
+        this.codigo = codigo;
     }
 
 

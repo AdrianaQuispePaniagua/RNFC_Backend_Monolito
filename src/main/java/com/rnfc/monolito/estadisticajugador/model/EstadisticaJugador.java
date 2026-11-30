@@ -46,6 +46,13 @@ public class EstadisticaJugador {
     @Column(name = "minutos_jugados")
     private Integer minutosJugados;
 
+    // Competición y temporada a las que corresponden los números (null = totales sin desglose)
+    @Column(name = "id_competicion")
+    private Integer idCompeticion;
+
+    @Column(name = "temporada")
+    private Integer temporada;
+
     public EstadisticaJugador() {
         this.partidosJugados = 0;
         this.goles = 0;
@@ -117,5 +124,21 @@ public class EstadisticaJugador {
 
     public void setMinutosJugados(Integer minutosJugados) {
         this.minutosJugados = minutosJugados;
+    }
+
+    public Integer getIdCompeticion() {
+        return idCompeticion;
+    }
+
+    public void setIdCompeticion(Integer idCompeticion) {
+        this.idCompeticion = idCompeticion;
+    }
+
+    public Integer getTemporada() {
+        return temporada;
+    }
+
+    public void setTemporada(Integer temporada) {
+        this.temporada = temporada;
     }
 }

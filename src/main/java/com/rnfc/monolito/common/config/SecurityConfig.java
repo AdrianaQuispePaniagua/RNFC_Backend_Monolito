@@ -47,7 +47,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/jugadores/**", "/api/piedominante/**", "/api/posicion/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/estadisticas-jugador", "/api/estadisticas-jugador/**",
-                                "/api/estadisticas-jugadores", "/api/estadisticas-jugadores/**")
+                                "/api/estadisticas-jugadores", "/api/estadisticas-jugadores/**",
+                                "/api/clasificacionliga", "/api/clasificacionliga/**")
                         .permitAll()
                         .requestMatchers("/api/incidencias/**", "/api/partidos/**", "/api/tipoincidencia/**").permitAll()
                         .requestMatchers("/api/competiciones/**", "/api/tipocompeticion/**").permitAll()

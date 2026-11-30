@@ -64,6 +64,20 @@ class SecurityConfigTest {
     }
 
     @Test
+    void leerTablasDePosicionesEsPublico() throws Exception {
+        mockMvc.perform(get("/api/clasificacionliga"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void escrituraDeTablasDePosicionesSigueProtegida() throws Exception {
+        mockMvc.perform(post("/api/clasificacionliga")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void seederCreaCuentasEncriptadasYDatosDePrueba() {
         var administrador = usuarioRepository.findByEmail("admin@rnfc.cl");
 

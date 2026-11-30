@@ -18,7 +18,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.rnfc.monolito.jugador.repository.JugadorRepository;
 
 import com.rnfc.monolito.usuario.model.TipoUsuario;
 import com.rnfc.monolito.usuario.model.Usuario;
@@ -37,6 +41,9 @@ public class UsuarioServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private JugadorRepository jugadorRepository;
 
     @InjectMocks
     private UsuarioService usuarioService;
@@ -101,18 +108,84 @@ public class UsuarioServiceTest {
     
 
     @Test
-    void editarUsuario_CuandoExiste_DeberiaGuardarCambios() {
+    void editarUsuario_CuandoExiste_DeberiaGuardarCambiosYMoverSusJugadores() {
         when(usuarioRepository.findById(1)).thenReturn(Optional.of(max));
-        when(tipoUsuarioRepository.findById(1)).thenReturn(Optional.of(tipoAdmin));
-        
+        when(usuarioRepository.existsByEmail("nuevo@duoc.cl")).thenReturn(false);
+        when(usuarioRepository.save(max)).thenReturn(max);
+
         Usuario datosNuevos = new Usuario();
         datosNuevos.setPrimerNombre("Max");
-        datosNuevos.setEmail("nuevo@duoc.cl");
-        datosNuevos.setIdTipoUsuario(tipoAdmin); 
+        datosNuevos.setPrimerApellido("Chandía");
+        datosNuevos.setEmail(" Nuevo@duoc.cl ");
+        datosNuevos.setIdTipoUsuario(tipoAdmin);
 
-        usuarioService.editarUsuario(1, datosNuevos);
+        Usuario editado = usuarioService.editarUsuario(1, datosNuevos, false);
 
-        verify(usuarioRepository, times(1)).save(max);
+        assertEquals("Max", editado.getPrimerNombre());
+        assertEquals("nuevo@duoc.cl", editado.getEmail());
+        // Los jugadores que creó siguen siendo suyos con el correo nuevo
+        verify(jugadorRepository).actualizarEmailCreador("m.chandia@duoc.cl", "nuevo@duoc.cl");
+    }
+
+    @Test
+    void editarUsuario_SinSerAdmin_NoPuedeCambiarElRol() {
+        TipoUsuario comun = new TipoUsuario();
+        comun.setIdTipoUsuario(3);
+        max.setIdTipoUsuario(comun);
+        when(usuarioRepository.findById(1)).thenReturn(Optional.of(max));
+
+        Usuario datosNuevos = new Usuario();
+        datosNuevos.setPrimerNombre("Max");
+        datosNuevos.setPrimerApellido("Chandía");
+        datosNuevos.setEmail("m.chandia@duoc.cl");
+        datosNuevos.setIdTipoUsuario(tipoAdmin);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> usuarioService.editarUsuario(1, datosNuevos, false));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void editarUsuario_ConCorreoDeOtro_DeberiaResponderConflicto() {
+        when(usuarioRepository.findById(1)).thenReturn(Optional.of(max));
+        when(usuarioRepository.existsByEmail("otro@duoc.cl")).thenReturn(true);
+
+        Usuario datosNuevos = new Usuario();
+        datosNuevos.setPrimerNombre("Max");
+        datosNuevos.setPrimerApellido("Chandía");
+        datosNuevos.setEmail("otro@duoc.cl");
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> usuarioService.editarUsuario(1, datosNuevos, true));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+    }
+
+    @Test
+    void registrarUsuario_SiempreQuedaComoUsuarioComun() {
+        TipoUsuario comun = new TipoUsuario();
+        comun.setIdTipoUsuario(3);
+        comun.setNombre(UsuarioService.TIPO_USUARIO_COMUN);
+        when(tipoUsuarioRepository.findAll()).thenReturn(List.of(tipoAdmin, comun));
+        when(usuarioRepository.existsByEmail("m.chandia@duoc.cl")).thenReturn(false);
+        when(passwordEncoder.encode("secreta123")).thenReturn("hash");
+
+        // Aunque pida ser administrador
+        usuarioService.registrarUsuario(max);
+
+        assertEquals(comun, max.getIdTipoUsuario());
+        verify(usuarioRepository).save(max);
+    }
+
+    @Test
+    void crearUsuario_ConContrasenaCorta_DeberiaRechazarla() {
+        max.setPassword("corta");
+        when(tipoUsuarioRepository.findById(1)).thenReturn(Optional.of(tipoAdmin));
+        when(usuarioRepository.existsByEmail("m.chandia@duoc.cl")).thenReturn(false);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> usuarioService.crearUsuario(max));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
     }
 
 
