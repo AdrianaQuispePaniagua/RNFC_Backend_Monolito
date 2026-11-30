@@ -3,6 +3,7 @@ package com.rnfc.monolito.jugador;
 import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -142,12 +143,43 @@ class JugadorGestorIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void elDorsalEsUnicoDentroDelClub() throws Exception {
+        int primero = crear(jugador("Juan", "Prueba", 7));
+        int segundo = crear(jugador("Pedro", "Dorsal", 7));
+
+        // El 7 pasa al segundo y el primero queda sin dorsal
+        assertNull(jugadorRepository.findById(primero).orElseThrow().getDorsal());
+        assertEquals(7, jugadorRepository.findById(segundo).orElseThrow().getDorsal());
+
+        // Guardar de nuevo con su mismo dorsal no se lo quita
+        mockMvc.perform(conSesion(put("/api/jugadores/" + segundo), gestor).content(jugador("Pedro", "Dorsal", 7)))
+                .andExpect(status().isOk());
+        assertEquals(7, jugadorRepository.findById(segundo).orElseThrow().getDorsal());
+
+        mockMvc.perform(conSesion(post("/api/jugadores"), gestor).content(jugador("Ana", "Rango", 100)))
+                .andExpect(status().isBadRequest());
+    }
+
+    private int crear(String cuerpo) throws Exception {
+        String creado = mockMvc.perform(conSesion(post("/api/jugadores"), gestor).content(cuerpo))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(creado).path("idJugador").asInt();
+    }
+
     private String jugador(int dorsal) {
+        return jugador("Juan", "Prueba", dorsal);
+    }
+
+    private String jugador(String nombre, String apellido, int dorsal) {
         return """
-                {"pNombre":"Juan","sNombre":"Felipe","pApellido":"Prueba","sApellido":"Gestor",
+                {"pNombre":"%s","sNombre":"Felipe","pApellido":"%s","sApellido":"Gestor",
                  "fechaNac":"14-03-2001","idNacionalidad":%d,"idClubActual":%d,"alturaM":1.78,"dorsal":%d,
                  "pieDominante":{"idPieDominante":%d},"posicionJugador":{"idPosicionJugador":%d}}
                 """.formatted(
+                nombre,
+                apellido,
                 nacionalidadRepository.findAll().get(0).getId_nacionalidad(),
                 clubRepository.findAll().get(0).getId_club(),
                 dorsal,

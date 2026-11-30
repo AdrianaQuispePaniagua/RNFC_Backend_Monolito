@@ -3,6 +3,7 @@ package com.rnfc.monolito.jugador;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,9 +23,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.rnfc.monolito.club.service.ClubService;
 import com.rnfc.monolito.geo.service.NacionalidadService;
@@ -200,6 +203,60 @@ public class JugadorServiceTest {
         });
 
         assertEquals("Error: El jugador con el ID 99 no existe.", exception.getMessage());
+        verify(jugadorRepository, never()).save(any(Jugador.class));
+    }
+
+    @Test
+    void guardarJugador_ConDorsalOcupadoEnElClub_DeberiaQuitarleElNumeroAlAnterior() {
+        Jugador anterior = new Jugador();
+        anterior.setIdJugador(2);
+        anterior.setIdClubActual(4);
+        anterior.setDorsal(10);
+        alexis.setIdJugador(null);
+        alexis.setDorsal(10);
+        when(jugadorRepository.existsByPNombreAndPApellido("Alexis", "Sánchez")).thenReturn(false);
+        when(nacionalidadService.nacionalidadExiste(3)).thenReturn(true);
+        when(clubService.clubExiste(4)).thenReturn(true);
+        when(jugadorRepository.findByIdClubActualAndDorsal(4, 10)).thenReturn(List.of(anterior));
+
+        jugadorService.guardarJugador(alexis);
+
+        assertNull(anterior.getDorsal());
+        assertEquals(10, alexis.getDorsal());
+        verify(jugadorRepository).saveAll(List.of(anterior));
+        verify(jugadorRepository).save(alexis);
+    }
+
+    @Test
+    void modificarJugador_ConSuMismoDorsal_NoSeLoQuita() {
+        Jugador guardado = new Jugador();
+        guardado.setIdJugador(1);
+        guardado.setIdClubActual(4);
+        guardado.setDorsal(10);
+        alexis.setDorsal(10);
+        when(jugadorRepository.findById(1)).thenReturn(Optional.of(guardado));
+        when(nacionalidadService.nacionalidadExiste(3)).thenReturn(true);
+        when(clubService.clubExiste(4)).thenReturn(true);
+        when(jugadorRepository.findByIdClubActualAndDorsal(4, 10)).thenReturn(List.of(guardado));
+
+        jugadorService.modificarJugador(1, alexis);
+
+        assertEquals(10, guardado.getDorsal());
+        verify(jugadorRepository, never()).saveAll(any());
+        verify(jugadorRepository).save(alexis);
+    }
+
+    @Test
+    void guardarJugador_ConDorsalFueraDeRango_DeberiaRechazarlo() {
+        alexis.setDorsal(100);
+        when(jugadorRepository.existsByPNombreAndPApellido("Alexis", "Sánchez")).thenReturn(false);
+        when(nacionalidadService.nacionalidadExiste(3)).thenReturn(true);
+        when(clubService.clubExiste(4)).thenReturn(true);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> jugadorService.guardarJugador(alexis));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         verify(jugadorRepository, never()).save(any(Jugador.class));
     }
 

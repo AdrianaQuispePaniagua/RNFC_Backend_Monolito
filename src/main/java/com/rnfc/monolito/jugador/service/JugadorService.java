@@ -1,12 +1,15 @@
 package com.rnfc.monolito.jugador.service;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.rnfc.monolito.club.service.ClubService;
 import com.rnfc.monolito.geo.service.NacionalidadService;
@@ -17,6 +20,9 @@ import com.rnfc.monolito.jugador.repository.TrayectoriaJugadorRepository;
 
 @Service
 public class JugadorService {
+    public static final int DORSAL_MINIMO = 1;
+    public static final int DORSAL_MAXIMO = 99;
+
     @Autowired
     private JugadorRepository jugadorRepository;
 
@@ -32,12 +38,15 @@ public class JugadorService {
     @Autowired
     private TrayectoriaJugadorRepository trayectoriaJugadorRepository;
 
+    @Transactional
     public void guardarJugador(Jugador jugador) {
         if (this.jugadorRepository.existsByPNombreAndPApellido(jugador.getpNombre(), jugador.getpApellido())) {
             throw new IllegalArgumentException("Error: Ya existe un jugador registrado con ese nombre y apellido.");
         }
 
         validarNacionalidadYClub(jugador);
+        validarDorsal(jugador.getDorsal());
+        liberarDorsal(jugador);
         this.jugadorRepository.save(jugador);
     }
 
@@ -66,6 +75,7 @@ public class JugadorService {
         this.jugadorRepository.deleteById(id);
     }
 
+    @Transactional
     public void modificarJugador(Integer id, Jugador jugadorActualizado) {
         Jugador actual = this.jugadorRepository.findById(id).orElseThrow(() ->
             new IllegalArgumentException("Error: El jugador con el ID " + id + " no existe."));
@@ -76,6 +86,8 @@ public class JugadorService {
         jugadorActualizado.setEmailCreador(actual.getEmailCreador());
         jugadorActualizado.setFechaRegistro(actual.getFechaRegistro());
         jugadorActualizado.setCodigo(actual.getCodigo());
+        validarDorsal(jugadorActualizado.getDorsal());
+        liberarDorsal(jugadorActualizado);
         this.jugadorRepository.save(jugadorActualizado);
     }
 
@@ -94,6 +106,31 @@ public class JugadorService {
 
     public boolean jugadorExiste(Integer id) {
         return this.jugadorRepository.existsById(id);
+    }
+
+    private static void validarDorsal(Integer dorsal) {
+        if (dorsal != null && (dorsal < DORSAL_MINIMO || dorsal > DORSAL_MAXIMO)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El dorsal debe estar entre " + DORSAL_MINIMO + " y " + DORSAL_MAXIMO + ".");
+        }
+    }
+
+    /**
+     * El dorsal es único dentro del club: si otro jugador del mismo club ya lo usa, se le quita
+     * (queda sin dorsal) y el número pasa al jugador que se está guardando.
+     */
+    private void liberarDorsal(Jugador jugador) {
+        if (jugador.getDorsal() == null || jugador.getIdClubActual() == null) {
+            return;
+        }
+        List<Jugador> anteriores = this.jugadorRepository
+                .findByIdClubActualAndDorsal(jugador.getIdClubActual(), jugador.getDorsal()).stream()
+                .filter(otro -> !Objects.equals(otro.getIdJugador(), jugador.getIdJugador()))
+                .toList();
+        if (!anteriores.isEmpty()) {
+            anteriores.forEach(otro -> otro.setDorsal(null));
+            this.jugadorRepository.saveAll(anteriores);
+        }
     }
 
     private void validarNacionalidadYClub(Jugador jugador) {

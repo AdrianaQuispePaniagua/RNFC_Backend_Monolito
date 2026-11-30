@@ -20,6 +20,9 @@ public interface JugadorRepository extends JpaRepository <Jugador, Integer> {
 
     Optional<Jugador> findByCodigo(String codigo);
 
+    // Quién tiene un dorsal en un club (el dorsal es único dentro del club)
+    List<Jugador> findByIdClubActualAndDorsal(Integer idClubActual, Integer dorsal);
+
     // Cuando un usuario cambia su correo, sus jugadores lo siguen (ver UsuarioService.editarUsuario)
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Jugador j set j.emailCreador = :nuevo where j.emailCreador = :anterior")

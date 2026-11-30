@@ -51,7 +51,7 @@ Los tests usan H2 en memoria en modo MySQL (`src/test/resources/application.prop
 # Compilar
 .\mvnw.cmd -DskipTests compile
 
-# Tests (260 pruebas)
+# Tests (264 pruebas)
 .\mvnw.cmd test
 
 # Levantar
@@ -95,9 +95,9 @@ Jugadores (requieren `ROL_GESTOR` o `ROL_ADM`; un gestor solo puede cambiar los 
 
 | Ruta | Qué hace |
 |---|---|
-| `POST /jugadores` | Crea un jugador; queda a nombre de quien inició sesión (`emailCreador`) |
+| `POST /jugadores` | Crea un jugador; queda a nombre de quien inició sesión (`emailCreador`). El dorsal va de 1 a 99 y es único en el club: si otro jugador del club lo tiene, ese queda sin dorsal |
 | `GET /jugadores/mios` | Los jugadores creados por quien inició sesión |
-| `PUT /jugadores/{id}` | Edita la ficha; no cambia `emailCreador`, `fechaRegistro` ni `codigo` |
+| `PUT /jugadores/{id}` | Edita la ficha; no cambia `emailCreador`, `fechaRegistro` ni `codigo`. Misma regla del dorsal que al crear |
 | `DELETE /jugadores/{id}` | Borra el jugador junto con su perfil y trayectoria |
 | `PUT /jugadores/{id}/perfil` | Crea o reemplaza el perfil (nombre completo, apodo, lugar de nacimiento, peso, posición detallada, debut, goles en clubes, resumen, foto con autor y licencia) y la trayectoria |
 
@@ -195,7 +195,7 @@ Se preservaron comportamientos originales para no alterar la lógica, aunque son
 
 ## Tests
 
-- 30 clases, 260 pruebas: unitarias de servicios con Mockito, un `contextLoads` con `@SpringBootTest` y pruebas de integración en H2 (login, seguridad, seeders y panel del gestor).
+- 30 clases, 264 pruebas: unitarias de servicios con Mockito, un `contextLoads` con `@SpringBootTest` y pruebas de integración en H2 (login, seguridad, seeders y panel del gestor).
 - `SeedersServiceTest` carga los JSON reales de `seed/` dos veces para comprobar qué inserta y que no duplica, y que las cuentas de prueba inician sesión con su rol.
 - `UsuarioCuentasIntegrationTest` recorre las cuentas: registro, login, `/me`, edición, borrado y quién puede cada cosa.
 - `JugadorGestorIntegrationTest` recorre el panel del gestor: crear un jugador con perfil y trayectoria, y quién puede cambiarlo.
