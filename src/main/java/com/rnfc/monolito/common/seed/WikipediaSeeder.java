@@ -31,14 +31,18 @@ public class WikipediaSeeder implements CommandLineRunner {
     private final WikipediaSeedService servicio;
     private final ResourceLoader resourceLoader;
     private final String carpeta;
+    private final boolean reiniciar;
 
     public WikipediaSeeder(
             WikipediaSeedService servicio,
             ResourceLoader resourceLoader,
-            @Value("${rnfc.seed.wikipedia.carpeta:classpath:seed/}") String carpeta) {
+            @Value("${rnfc.seed.wikipedia.carpeta:classpath:seed/}") String carpeta,
+            // RNFC_SEED_WIKIPEDIA_REINICIAR=true: borra competiciones, clubes y jugadores antes de cargar
+            @Value("${rnfc.seed.wikipedia.reiniciar:false}") boolean reiniciar) {
         this.servicio = servicio;
         this.resourceLoader = resourceLoader;
         this.carpeta = carpeta.endsWith("/") ? carpeta : carpeta + "/";
+        this.reiniciar = reiniciar;
     }
 
     @Override
@@ -49,9 +53,9 @@ public class WikipediaSeeder implements CommandLineRunner {
             log.warn("Seed de Wikipedia: no se encontraron ligas.json y perfiles-jugadores.json en {}", carpeta);
             return;
         }
-        log.info("Seed de Wikipedia: cargando datos desde {}", carpeta);
+        log.info("Seed de Wikipedia: cargando datos desde {}{}", carpeta, reiniciar ? " (reiniciando)" : "");
         ArchivoLigas archivoLigas = servicio.leerLigas(ligas);
         ArchivoPerfiles archivoPerfiles = servicio.leerPerfiles(perfiles);
-        servicio.cargar(archivoLigas, archivoPerfiles);
+        servicio.cargar(archivoLigas, archivoPerfiles, reiniciar);
     }
 }

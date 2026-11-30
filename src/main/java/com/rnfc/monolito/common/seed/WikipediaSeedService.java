@@ -26,6 +26,7 @@ import com.rnfc.monolito.clasificacionliga.repository.ClasificacionLigaRepositor
 import com.rnfc.monolito.club.model.Club;
 import com.rnfc.monolito.club.model.Palmares;
 import com.rnfc.monolito.club.repository.ClubRepository;
+import com.rnfc.monolito.club.repository.MovimientoPlantillaRepository;
 import com.rnfc.monolito.club.repository.PalmaresRepository;
 import com.rnfc.monolito.coach.model.Entrenador;
 import com.rnfc.monolito.coach.repository.EntrenadorRepository;
@@ -60,6 +61,7 @@ import com.rnfc.monolito.jugador.repository.PieRepository;
 import com.rnfc.monolito.jugador.repository.PosicionRepository;
 import com.rnfc.monolito.jugador.repository.TrayectoriaJugadorRepository;
 import com.rnfc.monolito.partido.model.Partido;
+import com.rnfc.monolito.partido.repository.IncidenciaRepository;
 import com.rnfc.monolito.partido.repository.PartidoRepository;
 
 /**
@@ -129,6 +131,8 @@ public class WikipediaSeedService {
     private final ClasificacionLigaRepository clasificacionLigaRepository;
     private final EstadisticaJugadorRepository estadisticaJugadorRepository;
     private final PalmaresRepository palmaresRepository;
+    private final IncidenciaRepository incidenciaRepository;
+    private final MovimientoPlantillaRepository movimientoPlantillaRepository;
 
     public WikipediaSeedService(
             ObjectMapper objectMapper,
@@ -146,7 +150,9 @@ public class WikipediaSeedService {
             PartidoRepository partidoRepository,
             ClasificacionLigaRepository clasificacionLigaRepository,
             EstadisticaJugadorRepository estadisticaJugadorRepository,
-            PalmaresRepository palmaresRepository) {
+            PalmaresRepository palmaresRepository,
+            IncidenciaRepository incidenciaRepository,
+            MovimientoPlantillaRepository movimientoPlantillaRepository) {
         this.objectMapper = objectMapper;
         this.competicionRepository = competicionRepository;
         this.tipoCompeticionRepository = tipoCompeticionRepository;
@@ -163,6 +169,8 @@ public class WikipediaSeedService {
         this.clasificacionLigaRepository = clasificacionLigaRepository;
         this.estadisticaJugadorRepository = estadisticaJugadorRepository;
         this.palmaresRepository = palmaresRepository;
+        this.incidenciaRepository = incidenciaRepository;
+        this.movimientoPlantillaRepository = movimientoPlantillaRepository;
     }
 
     public ArchivoLigas leerLigas(Resource recurso) throws IOException {
@@ -177,8 +185,18 @@ public class WikipediaSeedService {
         }
     }
 
+    /**
+     * Carga los datos. Con reiniciar = true primero borra competiciones, clubes, entrenadores,
+     * jugadores y todo lo que depende de ellos (perfiles, trayectorias, estadísticas, partidos,
+     * incidencias, tablas, palmarés y movimientos de plantilla), incluidos los registros creados
+     * a mano o por DataSeeder. Usuarios y catálogos (países, posiciones, pies) no se tocan.
+     * Todo ocurre en una transacción: si la carga falla, no queda nada borrado.
+     */
     @Transactional
-    public Resumen cargar(ArchivoLigas archivoLigas, ArchivoPerfiles archivoPerfiles) {
+    public Resumen cargar(ArchivoLigas archivoLigas, ArchivoPerfiles archivoPerfiles, boolean reiniciar) {
+        if (reiniciar) {
+            reiniciar();
+        }
         Carga carga = new Carga();
         List<Liga> ligas = lista(archivoLigas.ligas()).stream().filter(liga -> liga.error() == null).toList();
 
@@ -209,6 +227,23 @@ public class WikipediaSeedService {
         Resumen resumen = carga.resumen();
         log.info("Seed de Wikipedia: {}", resumen);
         return resumen;
+    }
+
+    // Borra en orden para no romper las claves foráneas (primero lo que depende de otra tabla)
+    private void reiniciar() {
+        trayectoriaJugadorRepository.deleteAllInBatch();
+        perfilJugadorRepository.deleteAllInBatch();
+        estadisticaJugadorRepository.deleteAllInBatch();
+        incidenciaRepository.deleteAllInBatch();
+        partidoRepository.deleteAllInBatch();
+        clasificacionLigaRepository.deleteAllInBatch();
+        palmaresRepository.deleteAllInBatch();
+        movimientoPlantillaRepository.deleteAllInBatch();
+        jugadorRepository.deleteAllInBatch();
+        clubRepository.deleteAllInBatch();
+        entrenadorRepository.deleteAllInBatch();
+        competicionRepository.deleteAllInBatch();
+        log.info("Seed de Wikipedia: se borraron competiciones, clubes, jugadores y sus datos antes de cargar");
     }
 
     // ---------- competiciones y clubes ----------

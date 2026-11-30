@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rnfc.monolito.clasificacionliga.repository.ClasificacionLigaRepository;
+import com.rnfc.monolito.club.model.Club;
 import com.rnfc.monolito.club.repository.ClubRepository;
 import com.rnfc.monolito.club.repository.PalmaresRepository;
 import com.rnfc.monolito.common.seed.DatosSeedWikipedia.ArchivoLigas;
@@ -69,9 +70,13 @@ class WikipediaSeedServiceTest {
     private NacionalidadRepository nacionalidadRepository;
 
     private Resumen cargarSeed() throws Exception {
+        return cargarSeed(false);
+    }
+
+    private Resumen cargarSeed(boolean reiniciar) throws Exception {
         ArchivoLigas ligas = servicio.leerLigas(new ClassPathResource("seed/ligas.json"));
         ArchivoPerfiles perfiles = servicio.leerPerfiles(new ClassPathResource("seed/perfiles-jugadores.json"));
-        return servicio.cargar(ligas, perfiles);
+        return servicio.cargar(ligas, perfiles, reiniciar);
     }
 
     @Test
@@ -84,15 +89,15 @@ class WikipediaSeedServiceTest {
 
         Resumen resumen = cargarSeed();
 
-        assertEquals(4, resumen.competiciones());
+        assertEquals(7, resumen.competiciones());
         assertEquals(59, resumen.clubes());
         assertEquals(0, resumen.jugadoresOmitidos());
         assertEquals(resumen.jugadores(), resumen.perfiles());
-        // Ascenso 241 + Femenina 168 + Segunda 2; sin fecha: 48 de grupos de la Copa de la Liga y 1 de la Femenina
-        assertEquals(411, resumen.partidos());
-        assertEquals(49, resumen.partidosOmitidos());
-        assertEquals(73, resumen.filasTabla());
-        assertEquals(3, resumen.campeones());
+        // Se omiten los partidos sin fecha o sin marcador: fases de grupos de las copas y partidos por jugar
+        assertEquals(646, resumen.partidos());
+        assertEquals(153, resumen.partidosOmitidos());
+        assertEquals(121, resumen.filasTabla());
+        assertEquals(5, resumen.campeones());
         assertTrue(resumen.goleadores() > 0);
 
         // Filas que realmente quedaron en la base
@@ -100,9 +105,9 @@ class WikipediaSeedServiceTest {
         assertEquals(resumen.jugadores(), perfilJugadorRepository.count());
         assertEquals(resumen.pasosTrayectoria(), trayectoriaJugadorRepository.count());
         assertEquals(clubesAntes + 59, clubRepository.count());
-        assertEquals(partidosAntes + 411, partidoRepository.count());
-        assertEquals(tablaAntes + 73, clasificacionLigaRepository.count());
-        assertEquals(titulosAntes + 3, palmaresRepository.count());
+        assertEquals(partidosAntes + 646, partidoRepository.count());
+        assertEquals(tablaAntes + 121, clasificacionLigaRepository.count());
+        assertEquals(titulosAntes + 5, palmaresRepository.count());
     }
 
     @Test
@@ -127,6 +132,25 @@ class WikipediaSeedServiceTest {
         assertEquals(partidos, partidoRepository.count());
         assertEquals(tabla, clasificacionLigaRepository.count());
         assertEquals(titulos, palmaresRepository.count());
+    }
+
+    @Test
+    void reiniciarBorraLoAnteriorYCargaDeNuevo() throws Exception {
+        cargarSeed();
+        Club aMano = new Club();
+        aMano.setNombre("Club creado a mano");
+        clubRepository.save(aMano);
+
+        Resumen resumen = cargarSeed(true);
+
+        // Solo quedan los datos del seed: ni el club a mano ni los de prueba de DataSeeder
+        assertFalse(clubRepository.findAll().stream().anyMatch(club -> club.getCodigo() == null));
+        assertEquals(59, clubRepository.count());
+        assertEquals(resumen.jugadores(), jugadorRepository.count());
+        assertEquals(7, competicionRepository.count());
+        assertEquals(646, partidoRepository.count());
+        assertEquals(121, clasificacionLigaRepository.count());
+        assertEquals(5, palmaresRepository.count());
     }
 
     @Test
