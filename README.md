@@ -70,12 +70,12 @@ Públicas (sin token):
 - `/jugadores/{id}/perfil` (GET): foto con autor y licencia, resumen, fuente y trayectoria
 - `/partidos`, `/incidencias`, `/tipoincidencia`
 - `/competiciones`, `/tipocompeticion`
+- `/clasificacionliga` (solo GET; crear, editar y borrar requiere `ROL_SOPORTE` o `ROL_ADM`)
 - `/usuarios/login` (POST), `/usuarios` (POST), `/usuariotipo`
 
 Requieren JWT válido:
 
 - `/agencias`, `/contratos`
-- `/clasificacionliga`
 - `/estadisticas-jugador`
 
 Todas las rutas de los controladores llevan el prefijo `/api`. Swagger UI (`/swagger-ui.html`), OpenAPI (`/v3/api-docs`) y Actuator (`/actuator`) quedan fuera del prefijo, en la raíz.
@@ -84,7 +84,7 @@ Rutas conservadas tal cual de los microservicios originales (por ejemplo `/clubs
 
 ## Seed con datos de Wikipedia
 
-`common.seed.WikipediaSeeder` carga en la base las ligas que la app no obtiene de ESPN (Liga de Ascenso, Liga Femenina, Liga de Segunda y Copa de la Liga) y los perfiles de los jugadores, a partir de dos JSON en `src/main/resources/seed/`:
+`common.seed.WikipediaSeeder` carga en la base las 7 competiciones del fútbol chileno (Liga de Primera, Liga de Ascenso, Liga Femenina, Liga de Segunda, Copa Chile, Supercopa de Chile y Copa de la Liga) y los perfiles de los jugadores, a partir de dos JSON en `src/main/resources/seed/`:
 
 | Archivo | Contenido |
 |---|---|
@@ -97,7 +97,9 @@ Rutas conservadas tal cual de los microservicios originales (por ejemplo `/clubs
 $env:RNFC_SEED_WIKIPEDIA_ENABLED = "true"; .\mvnw.cmd spring-boot:run
 ```
 
-Se puede volver a correr sin duplicar: cada fila se busca por su clave estable (`codigo` del club y del jugador, nombre y temporada de la competición, clubes y fecha del partido) y se actualiza. Los registros creados a mano (sin `codigo`) no se tocan.
+**Reiniciar.** Con `RNFC_SEED_WIKIPEDIA_REINICIAR=true` (además de `RNFC_SEED_WIKIPEDIA_ENABLED=true`) primero borra competiciones, clubes, entrenadores, jugadores y todo lo que depende de ellos (perfiles, trayectorias, estadísticas, partidos, incidencias, tablas, palmarés y movimientos de plantilla), incluidos los registros creados a mano y los de prueba de `DataSeeder`. Usuarios, países, posiciones y pies no se tocan, y tampoco `contrato`, que guarda ids de jugador y club sin clave foránea. El borrado y la carga van en una sola transacción: si la carga falla, no queda nada borrado.
+
+Sin reiniciar, se puede volver a correr sin duplicar: cada fila se busca por su clave estable (`codigo` del club y del jugador, nombre y temporada de la competición, clubes y fecha del partido) y se actualiza. Los registros creados a mano (sin `codigo`) no se tocan.
 
 **Base creada con una versión anterior.** `ddl-auto=update` agrega las columnas y tablas nuevas, pero no cambia las que ya existen. Si `rnfc_monolito_db` se creó antes de este cambio, `partido.jornada` sigue siendo obligatoria y el seed falla con los partidos de fase final. Hay que liberarla una vez antes de cargar:
 
@@ -107,11 +109,12 @@ ALTER TABLE partido MODIFY jornada INT NULL;
 
 En una base nueva (por ejemplo la de AWS) no hace falta.
 
-**Qué carga** (temporada 2026): 4 competiciones, 59 clubes con su entrenador, 1.788 jugadores con perfil y trayectoria, 411 partidos, 73 filas de tablas, los goleadores (en `estadistica_jugador`) y 3 campeones (en `palmares`).
+**Qué carga** (temporada 2026): 7 competiciones, 59 clubes con su entrenador, 1.788 jugadores con perfil y trayectoria, 646 partidos, 121 filas de tablas, los goleadores (en `estadistica_jugador`) y 5 campeones (en `palmares`).
 
 **Qué no carga:**
 
-- Partidos sin fecha (los 48 de la fase de grupos de la Copa de la Liga), porque `partido` exige fecha y marcador. Sus tablas de grupo sí se cargan.
+- Partidos sin fecha o sin marcador (fases de grupos de Copa Chile y Copa de la Liga, y partidos por jugar), porque `partido` exige fecha y marcador. Las tablas de grupo sí se cargan.
+- Fases eliminatorias que Wikipedia muestra como cuadro de llaves (Copa Chile, Copa de la Liga).
 - Ciudad de los clubes (`id_ciudad = 0`) y país de los entrenadores (`id_pais = 0`): la fuente no los trae. Para editar uno de esos clubes por la API hay que asignarle una ciudad válida.
 - Pie dominante: Wikipedia casi nunca lo informa; esos jugadores quedan con "No informado".
 
